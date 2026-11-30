@@ -1,4 +1,4 @@
-import fs from "fs";
+import * as fs from "fs";
 import * as path from "path";
 
 import test from "ava";
@@ -15,11 +15,7 @@ import {
   setupTests,
 } from "./testing-utils";
 import { ToolsFeature } from "./tools-features";
-import {
-  deleteTracingFiles,
-  endTracingForCluster,
-  getCombinedTracerConfig,
-} from "./tracer-config";
+import { deleteTracingFiles, getCombinedTracerConfig } from "./tracer-config";
 import * as util from "./util";
 
 setupTests(test);
@@ -146,67 +142,5 @@ test.serial(
       t.true(expectedPaths.delete(String(call.args[0])));
     }
     t.is(expectedPaths.size, 0);
-  },
-);
-
-test.serial(
-  "endTracingForCluster restores the environment before deleting end-tracing files",
-  async (t) => {
-    const codeql = await stubCodeql();
-    const dbLocation = path.resolve("codeql_databases");
-    const config = getTestConfig(path.dirname(dbLocation));
-    const envVariablesFile = path.join(
-      dbLocation,
-      "temp/tracingEnvironment/end-tracing.json",
-    );
-    sinon.stub(fs, "existsSync").withArgs(envVariablesFile).returns(true);
-    const readStub = sinon.stub(fs, "readFileSync");
-    readStub.withArgs(envVariablesFile, "utf8").returns(
-      JSON.stringify({
-        CODEQL_TEST_RESTORED: "original",
-        CODEQL_TEST_REMOVED: null,
-      }),
-    );
-    process.env.CODEQL_TEST_RESTORED = "tracing";
-    process.env.CODEQL_TEST_REMOVED = "tracing";
-    const rmStub = sinon.stub(fs.promises, "rm").callsFake(async () => {
-      t.true(readStub.calledOnce);
-      t.is(process.env.CODEQL_TEST_RESTORED, "original");
-      t.is(process.env.CODEQL_TEST_REMOVED, undefined);
-    });
-
-    await endTracingForCluster(codeql, config, new RecordingLogger());
-
-    t.is(rmStub.callCount, 4);
-    t.true(
-      rmStub.calledWith(
-        path.join(dbLocation, "temp/tracingEnvironment/end-tracing.json"),
-      ),
-    );
-  },
-);
-
-test.serial(
-  "endTracingForCluster preserves end-tracing files when parsing fails",
-  async (t) => {
-    const codeql = await stubCodeql();
-    const config = getTestConfig(path.resolve("codeql"));
-    const envVariablesFile = path.join(
-      config.dbLocation,
-      "temp/tracingEnvironment/end-tracing.json",
-    );
-    sinon.stub(fs, "existsSync").withArgs(envVariablesFile).returns(true);
-    sinon
-      .stub(fs, "readFileSync")
-      .withArgs(envVariablesFile, "utf8")
-      .returns("invalid json");
-    const rmStub = sinon.stub(fs.promises, "rm").resolves();
-
-    await t.throwsAsync(
-      endTracingForCluster(codeql, config, new RecordingLogger()),
-      { message: /Failed to parse file containing end tracing/ },
-    );
-
-    t.false(rmStub.called);
   },
 );

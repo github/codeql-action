@@ -75,7 +75,7 @@ export async function endTracingForCluster(
     );
   }
 
-  // These files can contain secrets and are no longer needed after restoration.
+  // These files can contain secrets and are no longer needed after environment restoration.
   await deleteTracingFiles(config.dbLocation, "end");
 }
 

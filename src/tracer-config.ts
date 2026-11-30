@@ -74,6 +74,9 @@ export async function endTracingForCluster(
       `Failed to parse file containing end tracing environment variables: ${e}`,
     );
   }
+
+  // These files can contain secrets and are no longer needed after restoration.
+  await deleteTracingFiles(config.dbLocation, "end");
 }
 
 async function getTracerConfigForCluster(
@@ -109,8 +112,9 @@ export async function getCombinedTracerConfig(
   return await getTracerConfigForCluster(logger, config);
 }
 
-export async function deleteStartTracingFiles(
+export async function deleteTracingFiles(
   dbLocation: string,
+  phase: "start" | "end",
 ): Promise<void> {
   for (const extension of ["json", "sh", "bat", "ps1"]) {
     await fs.promises.rm(
@@ -118,7 +122,7 @@ export async function deleteStartTracingFiles(
         dbLocation,
         "temp",
         "tracingEnvironment",
-        `start-tracing.${extension}`,
+        `${phase}-tracing.${extension}`,
       ),
       { force: true },
     );

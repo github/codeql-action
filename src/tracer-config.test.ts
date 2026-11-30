@@ -1,4 +1,4 @@
-import * as fs from "fs";
+import fs from "fs";
 import * as path from "path";
 
 import test from "ava";
@@ -16,7 +16,8 @@ import {
 } from "./testing-utils";
 import { ToolsFeature } from "./tools-features";
 import {
-  deleteStartTracingFiles,
+  deleteTracingFiles,
+  endTracingForCluster,
   getCombinedTracerConfig,
 } from "./tracer-config";
 import * as util from "./util";
@@ -104,24 +105,106 @@ test("getCombinedTracerConfig", async (t) => {
   });
 });
 
-test.serial(
-  "deleteStartTracingFiles removes only the four start-tracing variants",
-  async (t) => {
-    const rmStub = sinon.stub(fs.promises, "rm").resolves();
-    const dbLocation = path.resolve("codeql_databases");
-    const expectedPaths = new Set([
-      path.join(dbLocation, "temp/tracingEnvironment/start-tracing.json"),
-      path.join(dbLocation, "temp/tracingEnvironment/start-tracing.sh"),
-      path.join(dbLocation, "temp/tracingEnvironment/start-tracing.bat"),
-      path.join(dbLocation, "temp/tracingEnvironment/start-tracing.ps1"),
-    ]);
+for (const { phase, filenames } of [
+  {
+    phase: "start",
+    filenames: [
+      "start-tracing.json",
+      "start-tracing.sh",
+      "start-tracing.bat",
+      "start-tracing.ps1",
+    ],
+  },
+  {
+    phase: "end",
+    filenames: [
+      "end-tracing.json",
+      "end-tracing.sh",
+      "end-tracing.bat",
+      "end-tracing.ps1",
+    ],
+  },
+] as const) {
+  test.serial(
+    `deleteTracingFiles removes only the four ${phase}-tracing variants`,
+    async (t) => {
+      const rmStub = sinon.stub(fs.promises, "rm").resolves();
+      const dbLocation = path.resolve("codeql_databases");
+      const expectedPaths = new Set(
+        filenames.map((filename: string) =>
+          path.join(dbLocation, "temp", "tracingEnvironment", filename),
+        ),
+      );
 
-    await deleteStartTracingFiles(dbLocation);
+      await deleteTracingFiles(dbLocation, phase);
+
+      t.is(rmStub.callCount, 4);
+      for (const call of rmStub.getCalls()) {
+        t.true(expectedPaths.delete(String(call.args[0])));
+      }
+      t.is(expectedPaths.size, 0);
+    },
+  );
+}
+
+test.serial(
+  "endTracingForCluster restores the environment before deleting end-tracing files",
+  async (t) => {
+    const codeql = await stubCodeql();
+    const dbLocation = path.resolve("codeql_databases");
+    const config = getTestConfig(path.dirname(dbLocation));
+    const envVariablesFile = path.join(
+      dbLocation,
+      "temp/tracingEnvironment/end-tracing.json",
+    );
+    sinon.stub(fs, "existsSync").withArgs(envVariablesFile).returns(true);
+    const readStub = sinon.stub(fs, "readFileSync");
+    readStub.withArgs(envVariablesFile, "utf8").returns(
+      JSON.stringify({
+        CODEQL_TEST_RESTORED: "original",
+        CODEQL_TEST_REMOVED: null,
+      }),
+    );
+    process.env.CODEQL_TEST_RESTORED = "tracing";
+    process.env.CODEQL_TEST_REMOVED = "tracing";
+    const rmStub = sinon.stub(fs.promises, "rm").callsFake(async () => {
+      t.true(readStub.calledOnce);
+      t.is(process.env.CODEQL_TEST_RESTORED, "original");
+      t.is(process.env.CODEQL_TEST_REMOVED, undefined);
+    });
+
+    await endTracingForCluster(codeql, config, new RecordingLogger());
 
     t.is(rmStub.callCount, 4);
-    for (const call of rmStub.getCalls()) {
-      t.true(expectedPaths.delete(String(call.args[0])));
-    }
-    t.is(expectedPaths.size, 0);
+    t.true(
+      rmStub.calledWith(
+        path.join(dbLocation, "temp/tracingEnvironment/end-tracing.json"),
+      ),
+    );
+  },
+);
+
+test.serial(
+  "endTracingForCluster preserves end-tracing files when parsing fails",
+  async (t) => {
+    const codeql = await stubCodeql();
+    const config = getTestConfig(path.resolve("codeql"));
+    const envVariablesFile = path.join(
+      config.dbLocation,
+      "temp/tracingEnvironment/end-tracing.json",
+    );
+    sinon.stub(fs, "existsSync").withArgs(envVariablesFile).returns(true);
+    sinon
+      .stub(fs, "readFileSync")
+      .withArgs(envVariablesFile, "utf8")
+      .returns("invalid json");
+    const rmStub = sinon.stub(fs.promises, "rm").resolves();
+
+    await t.throwsAsync(
+      endTracingForCluster(codeql, config, new RecordingLogger()),
+      { message: /Failed to parse file containing end tracing/ },
+    );
+
+    t.false(rmStub.called);
   },
 );

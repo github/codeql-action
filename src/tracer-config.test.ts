@@ -105,47 +105,49 @@ test("getCombinedTracerConfig", async (t) => {
   });
 });
 
-for (const { phase, filenames } of [
-  {
-    phase: "start",
-    filenames: [
-      "start-tracing.json",
-      "start-tracing.sh",
-      "start-tracing.bat",
-      "start-tracing.ps1",
-    ],
-  },
-  {
-    phase: "end",
-    filenames: [
-      "end-tracing.json",
-      "end-tracing.sh",
-      "end-tracing.bat",
-      "end-tracing.ps1",
-    ],
-  },
-] as const) {
-  test.serial(
-    `deleteTracingFiles removes only the four ${phase}-tracing variants`,
-    async (t) => {
-      const rmStub = sinon.stub(fs.promises, "rm").resolves();
-      const dbLocation = path.resolve("codeql_databases");
-      const expectedPaths = new Set(
-        filenames.map((filename: string) =>
-          path.join(dbLocation, "temp", "tracingEnvironment", filename),
-        ),
-      );
+test.serial(
+  "deleteTracingFiles removes only the four start-tracing variants",
+  async (t) => {
+    const rmStub = sinon.stub(fs.promises, "rm").resolves();
+    const dbLocation = path.resolve("codeql_databases");
+    const expectedPaths = new Set([
+      path.join(dbLocation, "temp/tracingEnvironment/start-tracing.json"),
+      path.join(dbLocation, "temp/tracingEnvironment/start-tracing.sh"),
+      path.join(dbLocation, "temp/tracingEnvironment/start-tracing.bat"),
+      path.join(dbLocation, "temp/tracingEnvironment/start-tracing.ps1"),
+    ]);
 
-      await deleteTracingFiles(dbLocation, phase);
+    await deleteTracingFiles(dbLocation, "start");
 
-      t.is(rmStub.callCount, 4);
-      for (const call of rmStub.getCalls()) {
-        t.true(expectedPaths.delete(String(call.args[0])));
-      }
-      t.is(expectedPaths.size, 0);
-    },
-  );
-}
+    t.is(rmStub.callCount, 4);
+    for (const call of rmStub.getCalls()) {
+      t.true(expectedPaths.delete(String(call.args[0])));
+    }
+    t.is(expectedPaths.size, 0);
+  },
+);
+
+test.serial(
+  "deleteTracingFiles removes only the four end-tracing variants",
+  async (t) => {
+    const rmStub = sinon.stub(fs.promises, "rm").resolves();
+    const dbLocation = path.resolve("codeql_databases");
+    const expectedPaths = new Set([
+      path.join(dbLocation, "temp/tracingEnvironment/end-tracing.json"),
+      path.join(dbLocation, "temp/tracingEnvironment/end-tracing.sh"),
+      path.join(dbLocation, "temp/tracingEnvironment/end-tracing.bat"),
+      path.join(dbLocation, "temp/tracingEnvironment/end-tracing.ps1"),
+    ]);
+
+    await deleteTracingFiles(dbLocation, "end");
+
+    t.is(rmStub.callCount, 4);
+    for (const call of rmStub.getCalls()) {
+      t.true(expectedPaths.delete(String(call.args[0])));
+    }
+    t.is(expectedPaths.size, 0);
+  },
+);
 
 test.serial(
   "endTracingForCluster restores the environment before deleting end-tracing files",

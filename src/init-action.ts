@@ -84,7 +84,10 @@ import {
 import { createInitToolsDownloadFields } from "./status-report/tools-download";
 import { ToolsDownloadStatusReport } from "./tools-download";
 import { ToolsFeature } from "./tools-features";
-import { getCombinedTracerConfig } from "./tracer-config";
+import {
+  deleteStartTracingFiles,
+  getCombinedTracerConfig,
+} from "./tracer-config";
 import {
   checkDiskUsage,
   checkForTimeout,
@@ -745,6 +748,8 @@ async function run(
 
     const tracerConfig = await getCombinedTracerConfig(logger, codeql, config);
     if (tracerConfig !== undefined) {
+      // These files can contain secrets and are no longer needed once parsed.
+      await deleteStartTracingFiles(config.dbLocation);
       for (const [key, value] of Object.entries(tracerConfig.env)) {
         actionState.env.export(key, value);
       }

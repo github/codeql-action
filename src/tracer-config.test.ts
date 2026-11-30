@@ -15,7 +15,10 @@ import {
   setupTests,
 } from "./testing-utils";
 import { ToolsFeature } from "./tools-features";
-import { getCombinedTracerConfig } from "./tracer-config";
+import {
+  deleteStartTracingFiles,
+  getCombinedTracerConfig,
+} from "./tracer-config";
 import * as util from "./util";
 
 setupTests(test);
@@ -100,3 +103,25 @@ test("getCombinedTracerConfig", async (t) => {
     t.false(Object.prototype.hasOwnProperty.call(result?.env, "CODEQL_RUNNER"));
   });
 });
+
+test.serial(
+  "deleteStartTracingFiles removes only the four start-tracing variants",
+  async (t) => {
+    const rmStub = sinon.stub(fs.promises, "rm").resolves();
+    const dbLocation = path.resolve("codeql_databases");
+    const expectedPaths = new Set([
+      path.join(dbLocation, "temp/tracingEnvironment/start-tracing.json"),
+      path.join(dbLocation, "temp/tracingEnvironment/start-tracing.sh"),
+      path.join(dbLocation, "temp/tracingEnvironment/start-tracing.bat"),
+      path.join(dbLocation, "temp/tracingEnvironment/start-tracing.ps1"),
+    ]);
+
+    await deleteStartTracingFiles(dbLocation);
+
+    t.is(rmStub.callCount, 4);
+    for (const call of rmStub.getCalls()) {
+      t.true(expectedPaths.delete(String(call.args[0])));
+    }
+    t.is(expectedPaths.size, 0);
+  },
+);

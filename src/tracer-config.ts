@@ -108,3 +108,19 @@ export async function getCombinedTracerConfig(
 
   return await getTracerConfigForCluster(logger, config);
 }
+
+export async function deleteStartTracingFiles(
+  dbLocation: string,
+): Promise<void> {
+  for (const extension of ["json", "sh", "bat", "ps1"]) {
+    await fs.promises.rm(
+      path.join(
+        dbLocation,
+        "temp",
+        "tracingEnvironment",
+        `start-tracing.${extension}`,
+      ),
+      { force: true },
+    );
+  }
+}

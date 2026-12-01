@@ -1,6 +1,8 @@
 import * as fs from "fs";
 import * as path from "path";
 
+import * as core from "@actions/core";
+
 import { type CodeQL } from "./codeql";
 import { type Config } from "./config-utils";
 import { Logger } from "./logging";
@@ -9,6 +11,8 @@ import { asyncSome, BuildMode, getErrorMessage } from "./util";
 export type TracerConfig = {
   env: { [key: string]: string };
 };
+
+const TRACER_ENVIRONMENT_FILE_STATE_KEY = "tracer-environment-file";
 
 export async function shouldEnableIndirectTracing(
   codeql: CodeQL,
@@ -126,5 +130,64 @@ export async function deleteTracingFiles(
       ),
       { force: true },
     );
+  }
+}
+
+function resolveTracerEnvironmentFilePath(dbLocation: string): string {
+  return path.resolve(
+    process.env.CODEQL_SCRATCH_DIR || path.join(dbLocation, "working"),
+    "tracer.environment",
+  );
+}
+
+/**
+ * Before the CLI starts tracing, records the `tracer.environment` path that it is expected to
+ * create so that the `init` post step can remove it even if `init` fails. Returns `undefined`
+ * if tracing is not needed.
+ */
+export async function getDefaultTracerEnvironmentFilePath(
+  codeql: CodeQL,
+  config: Config,
+): Promise<string | undefined> {
+  if (!(await shouldEnableIndirectTracing(codeql, config))) {
+    return undefined;
+  }
+  const filePath = resolveTracerEnvironmentFilePath(config.dbLocation);
+  core.saveState(TRACER_ENVIRONMENT_FILE_STATE_KEY, filePath);
+  return filePath;
+}
+
+/**
+ * Returns the `tracer.environment` path that the CLI actually used, according to its tracing
+ * environment, falling back to the path from {@link getDefaultTracerEnvironmentFilePath}. If the two
+ * differ, the `init` post step is updated to clean up the CLI's path instead.
+ */
+export function getActualTracerEnvironmentFilePath(
+  claimedFile: string | undefined,
+  tracerConfig: TracerConfig,
+): string | undefined {
+  if (claimedFile === undefined) {
+    return undefined;
+  }
+  const scratchDir = tracerConfig.env.CODEQL_SCRATCH_DIR;
+  if (!scratchDir) {
+    return claimedFile;
+  }
+  const actualFile = path.resolve(scratchDir, "tracer.environment");
+  if (actualFile !== claimedFile) {
+    core.saveState(TRACER_ENVIRONMENT_FILE_STATE_KEY, actualFile);
+  }
+  return actualFile;
+}
+
+export async function deleteTracerEnvironmentFile(
+  config?: Config,
+): Promise<void> {
+  const resolvedFilePath =
+    config === undefined
+      ? core.getState(TRACER_ENVIRONMENT_FILE_STATE_KEY)
+      : config.tracerEnvironmentFile;
+  if (resolvedFilePath) {
+    await fs.promises.rm(resolvedFilePath, { force: true });
   }
 }

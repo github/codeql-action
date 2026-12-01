@@ -133,6 +133,12 @@ export interface Config {
 
   /** Whether the analysis was successfully initialised using the configuration. */
   successfullyInitialised: boolean;
+
+  /**
+   * Path to the `tracer.environment` file that the CLI created for indirect tracing during `init`,
+   * if the Action is responsible for deleting it once tracing is no longer needed.
+   */
+  tracerEnvironmentFile?: string;
 }
 
 /** Properties available in `Config`. */

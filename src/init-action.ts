@@ -84,7 +84,12 @@ import {
 import { createInitToolsDownloadFields } from "./status-report/tools-download";
 import { ToolsDownloadStatusReport } from "./tools-download";
 import { ToolsFeature } from "./tools-features";
-import { deleteTracingFiles, getCombinedTracerConfig } from "./tracer-config";
+import {
+  getDefaultTracerEnvironmentFilePath,
+  getActualTracerEnvironmentFilePath,
+  deleteTracingFiles,
+  getCombinedTracerConfig,
+} from "./tracer-config";
 import {
   checkDiskUsage,
   checkForTimeout,
@@ -705,6 +710,10 @@ async function run(
       CODEQL_REGISTRIES_AUTH: registriesAuthTokens,
     };
 
+    const expectedTracerEnvFilePath = await getDefaultTracerEnvironmentFilePath(
+      codeql,
+      config,
+    );
     await runDatabaseInitCluster(
       databaseInitEnvironment,
       codeql,
@@ -747,6 +756,12 @@ async function run(
     if (tracerConfig !== undefined) {
       // These files can contain secrets and are no longer needed once parsed.
       await deleteTracingFiles(config.dbLocation, "start");
+      // Persist the CLI's actual path so that `analyze` deletes this exact file rather than
+      // resolving one from an environment that later steps may have changed.
+      config.tracerEnvironmentFile = getActualTracerEnvironmentFilePath(
+        expectedTracerEnvFilePath,
+        tracerConfig,
+      );
       for (const [key, value] of Object.entries(tracerConfig.env)) {
         actionState.env.export(key, value);
       }

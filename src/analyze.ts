@@ -30,7 +30,10 @@ import { Logger, withGroupAsync } from "./logging";
 import { OverlayDatabaseMode } from "./overlay/overlay-database-mode";
 import type * as sarif from "./sarif";
 import { DatabaseCreationTimings, EventReport } from "./status-report";
-import { endTracingForCluster } from "./tracer-config";
+import {
+  deleteTracerEnvironmentFile,
+  endTracingForCluster,
+} from "./tracer-config";
 import * as util from "./util";
 import { BuildMode } from "./util";
 
@@ -705,6 +708,9 @@ export async function runFinalize(
   if (process.env[EnvVar.AUTOBUILD_DID_COMPLETE_SUCCESSFULLY] !== "true") {
     await endTracingForCluster(codeql, config, logger);
   }
+
+  // This file can contain secrets and is no longer needed after the databases are finalized.
+  await deleteTracerEnvironmentFile(config);
   return timings;
 }
 

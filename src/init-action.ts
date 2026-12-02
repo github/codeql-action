@@ -751,11 +751,10 @@ async function run(
     if (tracerConfig !== undefined) {
       // Persist the CLI's scratch directory so analyze can delete sensitive files from it.
       config.codeQLScratchDir = getCodeQLScratchDir(tracerConfig);
-      await configUtils.saveConfig(config, logger);
-
-      // Save cleanup locations so the post step can remove sensitive files if the
-      // analyze step does not clean them up first.
+      // Save cleanup locations before writing the config. A failed config write
+      // should still leave the post step able to remove these files.
       saveStateForTracerCleanup(config.dbLocation, config.codeQLScratchDir);
+      await configUtils.saveConfig(config, logger);
       for (const [key, value] of Object.entries(tracerConfig.env)) {
         actionState.env.export(key, value);
       }

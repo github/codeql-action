@@ -135,10 +135,10 @@ export interface Config {
   successfullyInitialised: boolean;
 
   /**
-   * Path to the `tracer.environment` file that the CLI created for indirect tracing during `init`,
-   * if the Action is responsible for deleting it once tracing is no longer needed.
+   * `CODEQL_SCRATCH_DIR` from the parsed tracing configuration during `init`,
+   * used to locate `tracer.environment` when tracing is no longer needed.
    */
-  tracerEnvironmentFile?: string;
+  codeQLScratchDir?: string;
 }
 
 /** Properties available in `Config`. */

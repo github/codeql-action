@@ -11,12 +11,9 @@ import {
   addSarifExtension,
   diffRangeExtensionPackContents,
   determineCheckoutPath,
-  runFinalize,
 } from "./analyze";
 import { createStubCodeQL } from "./codeql";
 import { defaultSuites } from "./config/db-config";
-import type { Config } from "./config-utils";
-import { EnvVar } from "./environment";
 import { Feature } from "./feature-flags";
 import * as gitUtils from "./git-utils";
 import { BuiltInLanguage } from "./languages";
@@ -32,85 +29,6 @@ import * as uploadLib from "./upload-lib";
 import * as util from "./util";
 
 setupTests(test);
-
-async function runFinalizeWithTracing(config: Config) {
-  process.env[EnvVar.AUTOBUILD_DID_COMPLETE_SUCCESSFULLY] = "true";
-  const rmStub = sinon.stub(fs.promises, "rm").resolves();
-  sinon.stub(fs.promises, "mkdir").resolves();
-  await runFinalize(
-    createFeatures([]),
-    path.resolve("output"),
-    "",
-    "",
-    createStubCodeQL({
-      finalizeDatabase: sinon.stub().resolves(),
-      isTracedLanguage: async () => true,
-    }),
-    config,
-    new RecordingLogger(),
-  );
-  return rmStub;
-}
-
-test.serial(
-  "runFinalize removes the tracer.environment recorded by init",
-  async (t) => {
-    const initFile = path.resolve("init-scratch", "tracer.environment");
-    delete process.env.CODEQL_SCRATCH_DIR;
-    const rmStub = await runFinalizeWithTracing(
-      createTestConfig({
-        languages: [BuiltInLanguage.go],
-        buildMode: util.BuildMode.Manual,
-        dbLocation: path.resolve("codeql_databases"),
-        tracerEnvironmentFile: initFile,
-      }),
-    );
-
-    const deletion = rmStub.withArgs(initFile, { force: true });
-    t.true(deletion.calledOnce);
-  },
-);
-
-test.serial("runFinalize ignores a changed CODEQL_SCRATCH_DIR", async (t) => {
-  const initFile = path.resolve("init-scratch", "tracer.environment");
-  const changedScratchDir = path.resolve("other-scratch");
-  process.env.CODEQL_SCRATCH_DIR = changedScratchDir;
-  const rmStub = await runFinalizeWithTracing(
-    createTestConfig({
-      languages: [BuiltInLanguage.go],
-      buildMode: util.BuildMode.Manual,
-      dbLocation: path.resolve("codeql_databases"),
-      tracerEnvironmentFile: initFile,
-    }),
-  );
-
-  t.true(rmStub.calledWith(initFile, { force: true }));
-  t.false(
-    rmStub
-      .getCalls()
-      .some((call) => String(call.args[0]).startsWith(changedScratchDir)),
-  );
-});
-
-test.serial(
-  "runFinalize leaves tracer.environment alone when init did not track it",
-  async (t) => {
-    process.env.CODEQL_SCRATCH_DIR = path.resolve("caller-scratch");
-    const rmStub = await runFinalizeWithTracing(
-      createTestConfig({
-        languages: [BuiltInLanguage.go],
-        buildMode: util.BuildMode.Manual,
-        dbLocation: path.resolve("codeql_databases"),
-      }),
-    );
-
-    t.false(
-      rmStub
-        .getCalls()
-        .some((call) => String(call.args[0]).endsWith("tracer.environment")),
-    );
-  },
-);
 
 test.serial(
   "determineCheckoutPath - logs when checkout_path is not in a work tree",

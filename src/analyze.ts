@@ -32,6 +32,7 @@ import type * as sarif from "./sarif";
 import { DatabaseCreationTimings, EventReport } from "./status-report";
 import {
   deleteTracerEnvironmentFile,
+  deleteTracingScripts,
   endTracingForCluster,
 } from "./tracer-config";
 import * as util from "./util";
@@ -709,8 +710,9 @@ export async function runFinalize(
     await endTracingForCluster(codeql, config, logger);
   }
 
-  // This file can contain secrets and is no longer needed after the databases are finalized.
-  await deleteTracerEnvironmentFile(config);
+  // These files can contain secrets and are no longer needed after finalization.
+  await deleteTracingScripts(logger, config.dbLocation);
+  await deleteTracerEnvironmentFile(logger, config);
   return timings;
 }
 

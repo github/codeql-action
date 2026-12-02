@@ -12,7 +12,16 @@ export type TracerConfig = {
   env: { [key: string]: string };
 };
 
-const TRACER_ENVIRONMENT_FILE_STATE_KEY = "tracer-environment-file";
+const CODEQL_SCRATCH_DIR_STATE_KEY = "codeql-scratch-dir";
+const DATABASE_LOCATION_STATE_KEY = "database-location";
+
+export function saveStateForTracerCleanup(
+  dbLocation: string,
+  scratchDir: string,
+): void {
+  core.saveState(DATABASE_LOCATION_STATE_KEY, dbLocation);
+  core.saveState(CODEQL_SCRATCH_DIR_STATE_KEY, scratchDir);
+}
 
 export async function shouldEnableIndirectTracing(
   codeql: CodeQL,
@@ -78,9 +87,6 @@ export async function endTracingForCluster(
       `Failed to parse file containing end tracing environment variables: ${e}`,
     );
   }
-
-  // These files can contain secrets and are no longer needed after the environment is restored.
-  await deleteTracingFiles(config.dbLocation, "end");
 }
 
 async function getTracerConfigForCluster(
@@ -116,78 +122,60 @@ export async function getCombinedTracerConfig(
   return await getTracerConfigForCluster(logger, config);
 }
 
-export async function deleteTracingFiles(
-  dbLocation: string,
-  phase: "start" | "end",
+export async function deleteTracingScripts(
+  logger: Logger,
+  dbLocation?: string,
 ): Promise<void> {
-  for (const extension of ["json", "sh", "bat", "ps1"]) {
-    await fs.promises.rm(
-      path.join(
-        dbLocation,
+  const location = dbLocation ?? core.getState(DATABASE_LOCATION_STATE_KEY);
+  if (!location) {
+    return;
+  }
+  for (const phase of ["start", "end"]) {
+    for (const extension of ["json", "sh", "bat", "ps1"]) {
+      const filePath = path.join(
+        location,
         "temp",
         "tracingEnvironment",
         `${phase}-tracing.${extension}`,
-      ),
-      { force: true },
-    );
+      );
+      try {
+        await fs.promises.rm(filePath, { force: true });
+      } catch (error) {
+        logger.warning(
+          `Failed to remove ${filePath}: ${getErrorMessage(error)}`,
+        );
+      }
+    }
   }
-}
-
-function resolveTracerEnvironmentFilePath(dbLocation: string): string {
-  return path.resolve(
-    process.env.CODEQL_SCRATCH_DIR || path.join(dbLocation, "working"),
-    "tracer.environment",
-  );
 }
 
 /**
- * Before the CLI starts tracing, records the `tracer.environment` path that it is expected to
- * create so that the `init` post step can remove it even if `init` fails. Returns `undefined`
- * if tracing is not needed.
+ * Returns `CODEQL_SCRATCH_DIR` from the CLI's parsed tracing environment.
  */
-export async function getDefaultTracerEnvironmentFilePath(
-  codeql: CodeQL,
-  config: Config,
-): Promise<string | undefined> {
-  if (!(await shouldEnableIndirectTracing(codeql, config))) {
-    return undefined;
-  }
-  const filePath = resolveTracerEnvironmentFilePath(config.dbLocation);
-  core.saveState(TRACER_ENVIRONMENT_FILE_STATE_KEY, filePath);
-  return filePath;
-}
-
-/**
- * Returns the `tracer.environment` path that the CLI actually used, according to its tracing
- * environment, falling back to the path from {@link getDefaultTracerEnvironmentFilePath}. If the two
- * differ, the `init` post step is updated to clean up the CLI's path instead.
- */
-export function getActualTracerEnvironmentFilePath(
-  claimedFile: string | undefined,
-  tracerConfig: TracerConfig,
-): string | undefined {
-  if (claimedFile === undefined) {
-    return undefined;
-  }
+export function getCodeQLScratchDir(tracerConfig: TracerConfig): string {
   const scratchDir = tracerConfig.env.CODEQL_SCRATCH_DIR;
   if (!scratchDir) {
-    return claimedFile;
+    throw new Error(
+      "CODEQL_SCRATCH_DIR is missing from the parsed tracing environment.",
+    );
   }
-  const actualFile = path.resolve(scratchDir, "tracer.environment");
-  if (actualFile !== claimedFile) {
-    core.saveState(TRACER_ENVIRONMENT_FILE_STATE_KEY, actualFile);
-  }
-  return actualFile;
+  return scratchDir;
 }
 
 export async function deleteTracerEnvironmentFile(
+  logger: Logger,
   config?: Config,
 ): Promise<void> {
-  const resolvedFilePath =
+  const scratchDir =
     config === undefined
-      ? core.getState(TRACER_ENVIRONMENT_FILE_STATE_KEY)
-      : config.tracerEnvironmentFile;
-  if (resolvedFilePath) {
-    await fs.promises.rm(resolvedFilePath, { force: true });
+      ? core.getState(CODEQL_SCRATCH_DIR_STATE_KEY)
+      : config.codeQLScratchDir;
+  if (scratchDir) {
+    const filePath = path.resolve(scratchDir, "tracer.environment");
+    try {
+      await fs.promises.rm(filePath, { force: true });
+    } catch (error) {
+      logger.warning(`Failed to remove ${filePath}: ${getErrorMessage(error)}`);
+    }
   }
 }

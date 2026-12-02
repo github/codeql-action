@@ -85,10 +85,9 @@ import { createInitToolsDownloadFields } from "./status-report/tools-download";
 import { ToolsDownloadStatusReport } from "./tools-download";
 import { ToolsFeature } from "./tools-features";
 import {
-  getDefaultTracerEnvironmentFilePath,
-  getActualTracerEnvironmentFilePath,
-  deleteTracingFiles,
+  getCodeQLScratchDir,
   getCombinedTracerConfig,
+  saveStateForTracerCleanup,
 } from "./tracer-config";
 import {
   checkDiskUsage,
@@ -710,10 +709,6 @@ async function run(
       CODEQL_REGISTRIES_AUTH: registriesAuthTokens,
     };
 
-    const expectedTracerEnvFilePath = await getDefaultTracerEnvironmentFilePath(
-      codeql,
-      config,
-    );
     await runDatabaseInitCluster(
       databaseInitEnvironment,
       codeql,
@@ -754,14 +749,13 @@ async function run(
 
     const tracerConfig = await getCombinedTracerConfig(logger, codeql, config);
     if (tracerConfig !== undefined) {
-      // These files can contain secrets and are no longer needed once parsed.
-      await deleteTracingFiles(config.dbLocation, "start");
-      // Persist the CLI's actual path so that `analyze` deletes this exact file rather than
-      // resolving one from an environment that later steps may have changed.
-      config.tracerEnvironmentFile = getActualTracerEnvironmentFilePath(
-        expectedTracerEnvFilePath,
-        tracerConfig,
-      );
+      // Persist the CLI's scratch directory so analyze can delete sensitive files from it.
+      config.codeQLScratchDir = getCodeQLScratchDir(tracerConfig);
+      await configUtils.saveConfig(config, logger);
+
+      // Save cleanup locations so the post step can remove sensitive files if the
+      // analyze step does not clean them up first.
+      saveStateForTracerCleanup(config.dbLocation, config.codeQLScratchDir);
       for (const [key, value] of Object.entries(tracerConfig.env)) {
         actionState.env.export(key, value);
       }

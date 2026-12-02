@@ -32,7 +32,6 @@ import { initFeatures } from "./feature-flags";
 import * as gitUtils from "./git-utils";
 import type { GitHubVersion } from "./github";
 import * as initActionPostHelper from "./init-action-post-helper";
-import { type Logger } from "./logging";
 import { getRepositoryNwo } from "./repository";
 import {
   StatusReportBase,
@@ -44,13 +43,11 @@ import {
   JobStatus,
   supportsCancelledJobStatus,
 } from "./status-report";
-import { deleteTracerEnvironmentFile } from "./tracer-config";
 import {
-  checkDiskUsage,
-  checkGitHubVersionInRange,
-  getErrorMessage,
-  wrapError,
-} from "./util";
+  deleteTracerEnvironmentFile,
+  deleteTracingScripts,
+} from "./tracer-config";
+import { checkDiskUsage, checkGitHubVersionInRange, wrapError } from "./util";
 
 interface InitPostStatusReport
   extends
@@ -64,7 +61,9 @@ async function run(action: ActionState<["Base", "Logger", "Env"]>) {
   // possible, and only use safe functions outside.
   const logger = action.logger;
 
-  await cleanupTracerEnvironment(logger);
+  // These files can contain secrets and may remain if analysis never reached its cleanup.
+  await deleteTracingScripts(logger);
+  await deleteTracerEnvironmentFile(logger);
 
   let actionsJobStatus: string | undefined;
   let config: Config | AbortedInitConfig | undefined;
@@ -185,16 +184,6 @@ async function run(action: ActionState<["Base", "Logger", "Env"]>) {
     logger.info("Sending status report for init-post step.");
     await sendStatusReport(statusReport);
     logger.info("Status report sent for init-post step.");
-  }
-}
-
-export async function cleanupTracerEnvironment(logger: Logger): Promise<void> {
-  try {
-    await deleteTracerEnvironmentFile();
-  } catch (error) {
-    logger.warning(
-      `Failed to remove tracer.environment: ${getErrorMessage(error)}`,
-    );
   }
 }
 

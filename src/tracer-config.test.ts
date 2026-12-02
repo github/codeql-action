@@ -17,17 +17,16 @@ import {
 } from "./testing-utils";
 import { ToolsFeature } from "./tools-features";
 import {
-  getDefaultTracerEnvironmentFilePath,
-  getActualTracerEnvironmentFilePath,
   deleteTracerEnvironmentFile,
-  deleteTracingFiles,
+  deleteTracingScripts,
   getCombinedTracerConfig,
 } from "./tracer-config";
 import * as util from "./util";
 
 setupTests(test);
 
-const TRACER_ENVIRONMENT_FILE_STATE_KEY = "tracer-environment-file";
+const CODEQL_SCRATCH_DIR_STATE_KEY = "codeql-scratch-dir";
+const DATABASE_LOCATION_STATE_KEY = "database-location";
 
 function getTestConfig(tempDir: string): configUtils.Config {
   return createTestConfig({
@@ -111,7 +110,7 @@ test("getCombinedTracerConfig", async (t) => {
 });
 
 test.serial(
-  "deleteTracingFiles removes only the four start-tracing variants",
+  "deleteTracingScripts removes only the start and end tracing variants",
   async (t) => {
     const rmStub = sinon.stub(fs.promises, "rm").resolves();
     const dbLocation = path.resolve("codeql_databases");
@@ -120,11 +119,15 @@ test.serial(
       path.join(dbLocation, "temp/tracingEnvironment/start-tracing.sh"),
       path.join(dbLocation, "temp/tracingEnvironment/start-tracing.bat"),
       path.join(dbLocation, "temp/tracingEnvironment/start-tracing.ps1"),
+      path.join(dbLocation, "temp/tracingEnvironment/end-tracing.json"),
+      path.join(dbLocation, "temp/tracingEnvironment/end-tracing.sh"),
+      path.join(dbLocation, "temp/tracingEnvironment/end-tracing.bat"),
+      path.join(dbLocation, "temp/tracingEnvironment/end-tracing.ps1"),
     ]);
 
-    await deleteTracingFiles(dbLocation, "start");
+    await deleteTracingScripts(new RecordingLogger(), dbLocation);
 
-    t.is(rmStub.callCount, 4);
+    t.is(rmStub.callCount, 8);
     for (const call of rmStub.getCalls()) {
       t.true(expectedPaths.delete(String(call.args[0])));
     }
@@ -133,24 +136,64 @@ test.serial(
 );
 
 test.serial(
-  "deleteTracingFiles removes only the four end-tracing variants",
+  "deleteTracingScripts attempts both phases and warns about removal failures",
   async (t) => {
-    const rmStub = sinon.stub(fs.promises, "rm").resolves();
     const dbLocation = path.resolve("codeql_databases");
-    const expectedPaths = new Set([
-      path.join(dbLocation, "temp/tracingEnvironment/end-tracing.json"),
-      path.join(dbLocation, "temp/tracingEnvironment/end-tracing.sh"),
-      path.join(dbLocation, "temp/tracingEnvironment/end-tracing.bat"),
-      path.join(dbLocation, "temp/tracingEnvironment/end-tracing.ps1"),
-    ]);
+    const startFile = path.join(
+      dbLocation,
+      "temp/tracingEnvironment/start-tracing.json",
+    );
+    const endFile = path.join(
+      dbLocation,
+      "temp/tracingEnvironment/end-tracing.sh",
+    );
+    const rmStub = sinon.stub(fs.promises, "rm").resolves();
+    rmStub.withArgs(startFile).rejects(new Error("start denied"));
+    rmStub.withArgs(endFile).rejects(new Error("end denied"));
 
-    await deleteTracingFiles(dbLocation, "end");
+    const logger = new RecordingLogger();
 
-    t.is(rmStub.callCount, 4);
-    for (const call of rmStub.getCalls()) {
-      t.true(expectedPaths.delete(String(call.args[0])));
-    }
-    t.is(expectedPaths.size, 0);
+    await t.notThrowsAsync(deleteTracingScripts(logger, dbLocation));
+
+    t.is(rmStub.callCount, 8);
+    t.deepEqual(
+      logger.messages.map((message) => message.type),
+      ["warning", "warning"],
+    );
+  },
+);
+
+test.serial(
+  "deleteTracingScripts uses the saved database location when none is supplied",
+  async (t) => {
+    const dbLocation = path.resolve("saved-databases");
+    sinon
+      .stub(core, "getState")
+      .withArgs(DATABASE_LOCATION_STATE_KEY)
+      .returns(dbLocation);
+    const rmStub = sinon.stub(fs.promises, "rm").resolves();
+
+    await deleteTracingScripts(new RecordingLogger());
+
+    t.is(rmStub.callCount, 8);
+    t.true(
+      rmStub.calledWith(
+        path.join(dbLocation, "temp/tracingEnvironment/start-tracing.json"),
+        { force: true },
+      ),
+    );
+  },
+);
+
+test.serial(
+  "deleteTracingScripts does nothing without a database location",
+  async (t) => {
+    sinon.stub(core, "getState").returns("");
+    const rmStub = sinon.stub(fs.promises, "rm").resolves();
+
+    await deleteTracingScripts(new RecordingLogger());
+
+    t.false(rmStub.called);
   },
 );
 
@@ -160,8 +203,9 @@ test.serial(
     await util.withTmpDir(async (tmpDir) => {
       await t.notThrowsAsync(
         deleteTracerEnvironmentFile(
+          new RecordingLogger(),
           createTestConfig({
-            tracerEnvironmentFile: path.join(tmpDir, "tracer.environment"),
+            codeQLScratchDir: tmpDir,
           }),
         ),
       );
@@ -170,30 +214,53 @@ test.serial(
 );
 
 test.serial(
-  "deleteTracerEnvironmentFile uses the saved path when no config is supplied",
+  "deleteTracerEnvironmentFile warns without throwing when deletion fails",
+  async (t) => {
+    const scratchDir = path.resolve("scratch");
+    sinon.stub(fs.promises, "rm").rejects(new Error("access denied"));
+    const logger = new RecordingLogger();
+
+    await t.notThrowsAsync(
+      deleteTracerEnvironmentFile(
+        logger,
+        createTestConfig({ codeQLScratchDir: scratchDir }),
+      ),
+    );
+
+    t.deepEqual(
+      logger.messages.map((message) => message.type),
+      ["warning"],
+    );
+  },
+);
+
+test.serial(
+  "deleteTracerEnvironmentFile uses the saved scratch directory when no config is supplied",
   async (t) => {
     const filePath = path.resolve("scratch", "tracer.environment");
     sinon
       .stub(core, "getState")
-      .withArgs(TRACER_ENVIRONMENT_FILE_STATE_KEY)
-      .returns(filePath);
+      .withArgs(CODEQL_SCRATCH_DIR_STATE_KEY)
+      .returns(path.dirname(filePath));
     const rmStub = sinon.stub(fs.promises, "rm").resolves();
 
-    await deleteTracerEnvironmentFile();
+    await deleteTracerEnvironmentFile(new RecordingLogger());
 
     t.true(rmStub.calledOnceWithExactly(filePath, { force: true }));
   },
 );
 
 test.serial(
-  "deleteTracerEnvironmentFile uses the config path without reading state",
+  "deleteTracerEnvironmentFile derives the path from the config scratch directory without reading state",
   async (t) => {
     const filePath = path.resolve("scratch", "tracer.environment");
+    process.env.CODEQL_SCRATCH_DIR = path.resolve("other-scratch");
     const getStateStub = sinon.stub(core, "getState");
     const rmStub = sinon.stub(fs.promises, "rm").resolves();
 
     await deleteTracerEnvironmentFile(
-      createTestConfig({ tracerEnvironmentFile: filePath }),
+      new RecordingLogger(),
+      createTestConfig({ codeQLScratchDir: path.dirname(filePath) }),
     );
 
     t.true(rmStub.calledOnceWithExactly(filePath, { force: true }));
@@ -202,127 +269,19 @@ test.serial(
 );
 
 test.serial(
-  "deleteTracerEnvironmentFile does nothing when config has no cleanup path",
+  "deleteTracerEnvironmentFile does nothing when config has no scratch directory",
   async (t) => {
     const getStateStub = sinon
       .stub(core, "getState")
       .returns(path.resolve("other-scratch", "tracer.environment"));
     const rmStub = sinon.stub(fs.promises, "rm").resolves();
 
-    await deleteTracerEnvironmentFile(createTestConfig({}));
+    await deleteTracerEnvironmentFile(
+      new RecordingLogger(),
+      createTestConfig({}),
+    );
 
     t.false(rmStub.called);
     t.false(getStateStub.called);
-  },
-);
-
-test.serial(
-  "getDefaultTracerEnvironmentFilePath saves the default path before init can fail",
-  async (t) => {
-    delete process.env.CODEQL_SCRATCH_DIR;
-    const saveStateStub = sinon.stub(core, "saveState");
-    await util.withTmpDir(async (tmpDir) => {
-      const filePath = path.join(
-        tmpDir,
-        "codeql_databases",
-        "working",
-        "tracer.environment",
-      );
-
-      const claimed = await getDefaultTracerEnvironmentFilePath(
-        await stubCodeql(),
-        getTestConfig(tmpDir),
-      );
-
-      t.is(claimed, filePath);
-      t.true(
-        saveStateStub.calledOnceWithExactly(
-          TRACER_ENVIRONMENT_FILE_STATE_KEY,
-          filePath,
-        ),
-      );
-    });
-  },
-);
-
-test.serial(
-  "getDefaultTracerEnvironmentFilePath skips configs without indirect tracing",
-  async (t) => {
-    const saveStateStub = sinon.stub(core, "saveState");
-    const codeql = await stubCodeql();
-    const config = getTestConfig(path.resolve("codeql"));
-    config.languages = [BuiltInLanguage.javascript];
-    t.is(await getDefaultTracerEnvironmentFilePath(codeql, config), undefined);
-    config.languages = [BuiltInLanguage.java];
-    config.buildMode = util.BuildMode.None;
-    t.is(await getDefaultTracerEnvironmentFilePath(codeql, config), undefined);
-    config.buildMode = util.BuildMode.Autobuild;
-    t.is(await getDefaultTracerEnvironmentFilePath(codeql, config), undefined);
-
-    t.false(saveStateStub.called);
-  },
-);
-
-test.serial(
-  "getDefaultTracerEnvironmentFilePath claims a file that already exists",
-  async (t) => {
-    const saveStateStub = sinon.stub(core, "saveState");
-    await util.withTmpDir(async (tmpDir) => {
-      process.env.CODEQL_SCRATCH_DIR = tmpDir;
-      const filePath = path.join(tmpDir, "tracer.environment");
-      fs.writeFileSync(filePath, "existing");
-
-      const claimed = await getDefaultTracerEnvironmentFilePath(
-        await stubCodeql(),
-        getTestConfig(tmpDir),
-      );
-
-      t.is(claimed, filePath);
-      t.true(
-        saveStateStub.calledOnceWithExactly(
-          TRACER_ENVIRONMENT_FILE_STATE_KEY,
-          filePath,
-        ),
-      );
-    });
-  },
-);
-
-test.serial(
-  "getActualTracerEnvironmentFilePath keeps a claim matching the CLI scratch directory",
-  (t) => {
-    const scratchDir = path.resolve("scratch");
-    const claimed = path.join(scratchDir, "tracer.environment");
-    const saveStateStub = sinon.stub(core, "saveState");
-
-    t.is(
-      getActualTracerEnvironmentFilePath(claimed, {
-        env: { CODEQL_SCRATCH_DIR: scratchDir },
-      }),
-      claimed,
-    );
-    t.false(saveStateStub.called);
-  },
-);
-
-test.serial(
-  "getActualTracerEnvironmentFilePath records the CLI's path when it differs from the claim",
-  (t) => {
-    const saveStateStub = sinon.stub(core, "saveState");
-    const actualFile = path.resolve("actual", "tracer.environment");
-
-    t.is(
-      getActualTracerEnvironmentFilePath(
-        path.resolve("expected", "tracer.environment"),
-        { env: { CODEQL_SCRATCH_DIR: path.resolve("actual") } },
-      ),
-      actualFile,
-    );
-    t.true(
-      saveStateStub.calledOnceWithExactly(
-        TRACER_ENVIRONMENT_FILE_STATE_KEY,
-        actualFile,
-      ),
-    );
   },
 );

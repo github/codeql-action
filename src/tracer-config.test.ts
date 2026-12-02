@@ -7,10 +7,12 @@ import * as sinon from "sinon";
 
 import type { CodeQL } from "./codeql";
 import * as configUtils from "./config-utils";
+import { SystemEnvVar } from "./environment";
 import { BuiltInLanguage } from "./languages";
 import {
   createTestConfig,
   getCodeQLForTesting,
+  getTestEnv,
   makeVersionInfo,
   RecordingLogger,
   setupTests,
@@ -20,6 +22,7 @@ import {
   deleteTracerEnvironmentFile,
   deleteTracingScripts,
   getCombinedTracerConfig,
+  getExpectedCodeQLScratchDir,
 } from "./tracer-config";
 import * as util from "./util";
 
@@ -285,3 +288,33 @@ test.serial(
     t.false(getStateStub.called);
   },
 );
+
+test("getExpectedCodeQLScratchDir resolves a non-empty CODEQL_SCRATCH_DIR", (t) => {
+  const relativeScratchDir = path.join("relative", "..", "cli-scratch");
+  const env = getTestEnv({
+    [SystemEnvVar.CODEQL_SCRATCH_DIR]: relativeScratchDir,
+  });
+  const dbLocation = path.resolve("databases");
+
+  t.is(
+    getExpectedCodeQLScratchDir(env, dbLocation),
+    path.resolve(relativeScratchDir),
+  );
+  t.not(
+    getExpectedCodeQLScratchDir(env, dbLocation),
+    path.join(dbLocation, "working"),
+  );
+});
+
+test("getExpectedCodeQLScratchDir uses the cluster working directory when CODEQL_SCRATCH_DIR is missing", (t) => {
+  const dbLocation = path.join("relative", "databases");
+  for (const env of [
+    getTestEnv(),
+    getTestEnv({ [SystemEnvVar.CODEQL_SCRATCH_DIR]: "" }),
+  ]) {
+    t.is(
+      getExpectedCodeQLScratchDir(env, dbLocation),
+      path.resolve(dbLocation, "working"),
+    );
+  }
+});

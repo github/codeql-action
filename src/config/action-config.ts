@@ -135,8 +135,9 @@ export interface Config {
   successfullyInitialised: boolean;
 
   /**
-   * `CODEQL_SCRATCH_DIR` from the parsed tracing configuration during `init`,
-   * used to locate `tracer.environment` when tracing is no longer needed.
+   * Represents the `CODEQL_SCRATCH_DIR` environment variable that `codeql
+   * database init` uses to write miscellaneous files, including the sensitive
+   * `tracer.environment` file.
    */
   codeQLScratchDir?: string;
 }

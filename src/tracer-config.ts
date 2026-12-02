@@ -5,6 +5,7 @@ import * as core from "@actions/core";
 
 import { type CodeQL } from "./codeql";
 import { type Config } from "./config-utils";
+import { type ReadOnlyEnv, SystemEnvVar } from "./environment";
 import { Logger } from "./logging";
 import { asyncSome, BuildMode, getErrorMessage } from "./util";
 
@@ -21,6 +22,25 @@ export function saveStateForTracerCleanup(
 ): void {
   core.saveState(DATABASE_LOCATION_STATE_KEY, dbLocation);
   core.saveState(CODEQL_SCRATCH_DIR_STATE_KEY, scratchDir);
+}
+
+/**
+ * Predicts the scratch directory `codeql database init` will use.
+ */
+export function getExpectedCodeQLScratchDir(
+  env: ReadOnlyEnv,
+  dbLocation: string,
+): string {
+  // `env.getOptional` treats a whitespace-only value as unset, unlike the CLI.
+  // The CLI could write `tracer.environment` to a whitespace-named directory,
+  // which the Action would interpret to mean `CODEQL_SCRATCH_DIR` is unset, and
+  // fallback to cleaning `<dbLocation>/working`, leaving the sensitive file
+  // behind. We accept this mismatch because such a value is very unlikely.
+  const scratchDir = env.getOptional(SystemEnvVar.CODEQL_SCRATCH_DIR);
+  if (scratchDir) {
+    return path.resolve(scratchDir);
+  }
+  return path.resolve(dbLocation, "working");
 }
 
 export async function shouldEnableIndirectTracing(
@@ -147,19 +167,6 @@ export async function deleteTracingScripts(
       }
     }
   }
-}
-
-/**
- * Returns `CODEQL_SCRATCH_DIR` from the CLI's parsed tracing environment.
- */
-export function getCodeQLScratchDir(tracerConfig: TracerConfig): string {
-  const scratchDir = tracerConfig.env.CODEQL_SCRATCH_DIR;
-  if (!scratchDir) {
-    throw new Error(
-      "CODEQL_SCRATCH_DIR is missing from the parsed tracing environment.",
-    );
-  }
-  return scratchDir;
 }
 
 export async function deleteTracerEnvironmentFile(

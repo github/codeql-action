@@ -85,9 +85,10 @@ import { createInitToolsDownloadFields } from "./status-report/tools-download";
 import { ToolsDownloadStatusReport } from "./tools-download";
 import { ToolsFeature } from "./tools-features";
 import {
-  getCodeQLScratchDir,
   getCombinedTracerConfig,
+  getExpectedCodeQLScratchDir,
   saveStateForTracerCleanup,
+  shouldEnableIndirectTracing,
 } from "./tracer-config";
 import {
   checkDiskUsage,
@@ -709,6 +710,20 @@ async function run(
       CODEQL_REGISTRIES_AUTH: registriesAuthTokens,
     };
 
+    // The `codeql database init` command emits some necessary sensitive files.
+    // Ideally, we would use the actual file paths from the CLI, but there are
+    // many points of failure after that, which risks leaving those sensitive
+    // files on disk. Erring on the side of caution, and knowing the internal
+    // implementation of the CLI, we predict where those files will be created
+    // and track them so they can be deleted later.
+    if (await shouldEnableIndirectTracing(codeql, config)) {
+      config.codeQLScratchDir = getExpectedCodeQLScratchDir(
+        actionState.env,
+        config.dbLocation,
+      );
+      saveStateForTracerCleanup(config.dbLocation, config.codeQLScratchDir);
+    }
+
     await runDatabaseInitCluster(
       databaseInitEnvironment,
       codeql,
@@ -749,12 +764,6 @@ async function run(
 
     const tracerConfig = await getCombinedTracerConfig(logger, codeql, config);
     if (tracerConfig !== undefined) {
-      // Persist the CLI's scratch directory so analyze can delete sensitive files from it.
-      config.codeQLScratchDir = getCodeQLScratchDir(tracerConfig);
-      // Save cleanup locations before writing the config. A failed config write
-      // should still leave the post step able to remove these files.
-      saveStateForTracerCleanup(config.dbLocation, config.codeQLScratchDir);
-      await configUtils.saveConfig(config, logger);
       for (const [key, value] of Object.entries(tracerConfig.env)) {
         actionState.env.export(key, value);
       }

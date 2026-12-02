@@ -2132,101 +2132,99 @@ test.serial("getPrimaryAnalysisConfig - Code Scanning + Code Quality", (t) => {
   );
 });
 
-test.serial(
-  "isTrapCachingEnabled: explicit true input overrides self-hosted default",
-  async (t) => {
-    return await withTmpDir(async (tmpDir) => {
-      setupActionsVars(tmpDir, tmpDir);
-      sinon
-        .stub(actionsUtil, "getOptionalInput")
-        .withArgs("trap-caching")
-        .returns("true");
-      t.true(configUtils.isTrapCachingEnabled(OverlayDatabaseMode.None));
-    });
-  },
-);
+test("isTrapCachingEnabled: explicit true input overrides self-hosted default", async (t) => {
+  return await withTmpDir(async (tmpDir) => {
+    const action = initAllState();
+    setupActionsVars(tmpDir, tmpDir, {}, action.env);
+    sinon
+      .stub(action.actions, "getOptionalInput")
+      .withArgs("trap-caching")
+      .returns("true");
+    t.true(configUtils.isTrapCachingEnabled(action, OverlayDatabaseMode.None));
+  });
+});
 
-test.serial(
-  "isTrapCachingEnabled: explicit true input overrides overlay defaults",
-  async (t) => {
-    return await withTmpDir(async (tmpDir) => {
-      setupActionsVars(tmpDir, path.join(tmpDir, "hostedtoolcache"));
-      sinon
-        .stub(actionsUtil, "getOptionalInput")
-        .withArgs("trap-caching")
-        .returns("true");
-      for (const overlayDatabaseMode of [
-        OverlayDatabaseMode.Overlay,
-        OverlayDatabaseMode.OverlayBase,
-      ]) {
-        t.true(configUtils.isTrapCachingEnabled(overlayDatabaseMode));
-      }
-    });
-  },
-);
+test("isTrapCachingEnabled: explicit true input overrides overlay defaults", async (t) => {
+  return await withTmpDir(async (tmpDir) => {
+    const action = initAllState();
+    setupActionsVars(
+      tmpDir,
+      path.join(tmpDir, "hostedtoolcache"),
+      {},
+      action.env,
+    );
+    sinon
+      .stub(action.actions, "getOptionalInput")
+      .withArgs("trap-caching")
+      .returns("true");
+    for (const overlayDatabaseMode of [
+      OverlayDatabaseMode.Overlay,
+      OverlayDatabaseMode.OverlayBase,
+    ]) {
+      t.true(configUtils.isTrapCachingEnabled(action, overlayDatabaseMode));
+    }
+  });
+});
 
-test.serial(
-  "isTrapCachingEnabled: explicit false input overrides hosted default",
-  async (t) => {
-    return await withTmpDir(async (tmpDir) => {
-      setupActionsVars(tmpDir, path.join(tmpDir, "hostedtoolcache"));
-      sinon
-        .stub(actionsUtil, "getOptionalInput")
-        .withArgs("trap-caching")
-        .returns("false");
-      t.false(configUtils.isTrapCachingEnabled(OverlayDatabaseMode.None));
-    });
-  },
-);
+test("isTrapCachingEnabled: explicit false input overrides hosted default", async (t) => {
+  return await withTmpDir(async (tmpDir) => {
+    const action = initAllState();
+    setupActionsVars(
+      tmpDir,
+      path.join(tmpDir, "hostedtoolcache"),
+      {},
+      action.env,
+    );
+    sinon
+      .stub(action.actions, "getOptionalInput")
+      .withArgs("trap-caching")
+      .returns("false");
+    t.false(configUtils.isTrapCachingEnabled(action, OverlayDatabaseMode.None));
+  });
+});
 
-test.serial(
-  "isTrapCachingEnabled: disabled on self-hosted runner by default",
-  async (t) => {
-    return await withTmpDir(async (tmpDir) => {
-      setupActionsVars(tmpDir, tmpDir);
-      sinon
-        .stub(actionsUtil, "getOptionalInput")
-        .withArgs("trap-caching")
-        .returns(undefined);
-      t.false(configUtils.isTrapCachingEnabled(OverlayDatabaseMode.None));
-    });
-  },
-);
+test("isTrapCachingEnabled: disabled on self-hosted runner by default", async (t) => {
+  return await withTmpDir(async (tmpDir) => {
+    const action = initAllState();
+    setupActionsVars(tmpDir, tmpDir, {}, action.env);
+    sinon
+      .stub(action.actions, "getOptionalInput")
+      .withArgs("trap-caching")
+      .returns(undefined);
+    t.false(configUtils.isTrapCachingEnabled(action, OverlayDatabaseMode.None));
+  });
+});
 
-test.serial(
-  "isTrapCachingEnabled: enabled on hosted runner without overlay analysis",
-  async (t) => {
-    return await withTmpDir(async (tmpDir) => {
-      const hostedToolCache = path.join(tmpDir, "hostedtoolcache");
-      setupActionsVars(tmpDir, hostedToolCache);
-      sinon
-        .stub(actionsUtil, "getOptionalInput")
-        .withArgs("trap-caching")
-        .returns(undefined);
-      t.true(configUtils.isTrapCachingEnabled(OverlayDatabaseMode.None));
-    });
-  },
-);
+test("isTrapCachingEnabled: enabled on hosted runner without overlay analysis", async (t) => {
+  return await withTmpDir(async (tmpDir) => {
+    const action = initAllState();
+    const hostedToolCache = path.join(tmpDir, "hostedtoolcache");
+    setupActionsVars(tmpDir, hostedToolCache, {}, action.env);
+    sinon
+      .stub(action.actions, "getOptionalInput")
+      .withArgs("trap-caching")
+      .returns(undefined);
+    t.true(configUtils.isTrapCachingEnabled(action, OverlayDatabaseMode.None));
+  });
+});
 
-test.serial(
-  "isTrapCachingEnabled: disabled on hosted runner with overlay analysis",
-  async (t) => {
-    return await withTmpDir(async (tmpDir) => {
-      const hostedToolCache = path.join(tmpDir, "hostedtoolcache");
-      setupActionsVars(tmpDir, hostedToolCache);
-      sinon
-        .stub(actionsUtil, "getOptionalInput")
-        .withArgs("trap-caching")
-        .returns(undefined);
-      for (const overlayDatabaseMode of [
-        OverlayDatabaseMode.Overlay,
-        OverlayDatabaseMode.OverlayBase,
-      ]) {
-        t.false(configUtils.isTrapCachingEnabled(overlayDatabaseMode));
-      }
-    });
-  },
-);
+test("isTrapCachingEnabled: disabled on hosted runner with overlay analysis", async (t) => {
+  return await withTmpDir(async (tmpDir) => {
+    const action = initAllState();
+    const hostedToolCache = path.join(tmpDir, "hostedtoolcache");
+    setupActionsVars(tmpDir, hostedToolCache, {}, action.env);
+    sinon
+      .stub(action.actions, "getOptionalInput")
+      .withArgs("trap-caching")
+      .returns(undefined);
+    for (const overlayDatabaseMode of [
+      OverlayDatabaseMode.Overlay,
+      OverlayDatabaseMode.OverlayBase,
+    ]) {
+      t.false(configUtils.isTrapCachingEnabled(action, overlayDatabaseMode));
+    }
+  });
+});
 
 test("applyIncrementalAnalysisSettings: no-op when mode is not Overlay and diff ranges are unavailable", async (t) => {
   const config = createTestConfig({});

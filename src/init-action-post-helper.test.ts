@@ -27,6 +27,7 @@ import {
   getTestEnv,
   makeMacro,
   makeVersionInfo,
+  mockCodeQLVersion,
   RecordingLogger,
   setupActionsVars,
   setupTests,
@@ -115,29 +116,100 @@ test.serial("init-post action with debug mode off", async (t) => {
   });
 });
 
-test.serial("init-post action with debug mode on", async (t) => {
-  return await util.withTmpDir(async (tmpDir) => {
-    setupActionsVars(tmpDir, tmpDir);
+for (const version of ["2.27.6", "2.27.7", "2.28.0"]) {
+  test.serial(
+    `init-post action with debug mode on and CodeQL CLI ${version}`,
+    async (t) => {
+      return await util.withTmpDir(async (tmpDir) => {
+        setupActionsVars(tmpDir, tmpDir);
 
-    const uploadAllAvailableDebugArtifactsSpy = sinon.spy();
-    const printDebugLogsSpy = sinon.spy();
+        const uploadAllAvailableDebugArtifactsSpy = sinon.spy();
+        const printDebugLogsSpy = sinon.spy();
+        const logger = new RecordingLogger();
 
-    await initActionPostHelper.uploadFailureInfo(
-      uploadAllAvailableDebugArtifactsSpy,
-      printDebugLogsSpy,
-      codeql.createStubCodeQL({}),
-      createTestConfig({ debugMode: true }),
-      parseRepositoryNwo("github/codeql-action"),
-      createFeatures([]),
-      "success",
-      getTestEnv(),
-      new RecordingLogger(),
-    );
+        await initActionPostHelper.uploadFailureInfo(
+          uploadAllAvailableDebugArtifactsSpy,
+          printDebugLogsSpy,
+          mockCodeQLVersion(version),
+          createTestConfig({ debugMode: true }),
+          parseRepositoryNwo("github/codeql-action"),
+          createFeatures([]),
+          "success",
+          getTestEnv(),
+          logger,
+        );
 
-    t.assert(uploadAllAvailableDebugArtifactsSpy.called);
-    t.assert(printDebugLogsSpy.called);
-  });
-});
+        const shouldUpload = version !== "2.27.6";
+        t.is(
+          uploadAllAvailableDebugArtifactsSpy.callCount,
+          shouldUpload ? 1 : 0,
+        );
+        t.true(printDebugLogsSpy.calledOnce);
+        t.deepEqual(
+          logger.messages.filter((message) => message.type === "warning"),
+          shouldUpload
+            ? []
+            : [
+                {
+                  type: "warning",
+                  message:
+                    "Skipping debug-artifact upload because CodeQL CLI 2.27.7 or newer is required. " +
+                    "Older versions may include sensitive files in debug artifacts.",
+                },
+              ],
+        );
+      });
+    },
+  );
+}
+
+test.serial(
+  "init-post skips debug artifact upload if version check fails",
+  async (t) => {
+    return await util.withTmpDir(async (tmpDir) => {
+      setupActionsVars(tmpDir, tmpDir);
+
+      const uploadAllAvailableDebugArtifactsSpy = sinon.spy();
+      const printDebugLogsSpy = sinon.spy();
+      const logger = new RecordingLogger();
+
+      await initActionPostHelper.uploadFailureInfo(
+        uploadAllAvailableDebugArtifactsSpy,
+        printDebugLogsSpy,
+        codeql.createStubCodeQL({
+          isVersionAtLeast: sinon
+            .stub()
+            .rejects(new Error("Version check failed")),
+        }),
+        createTestConfig({ debugMode: true }),
+        parseRepositoryNwo("github/codeql-action"),
+        createFeatures([]),
+        "success",
+        getTestEnv(),
+        logger,
+      );
+
+      t.true(uploadAllAvailableDebugArtifactsSpy.notCalled);
+      t.true(printDebugLogsSpy.calledOnce);
+      t.deepEqual(
+        logger.messages.filter((message) => message.type === "warning"),
+        [
+          {
+            type: "warning",
+            message:
+              "Failed to determine CodeQL CLI version: Version check failed",
+          },
+          {
+            type: "warning",
+            message:
+              "Skipping debug-artifact upload because CodeQL CLI 2.27.7 or newer is required. " +
+              "Older versions may include sensitive files in debug artifacts.",
+          },
+        ],
+      );
+    });
+  },
+);
 
 test.serial(
   "uploads failed SARIF run with `diagnostics export` if feature flag is off",

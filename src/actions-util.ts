@@ -300,12 +300,12 @@ export function isGitHubHostedRunner(env: ReadOnlyEnv = getEnv()) {
 }
 
 /** Determines whether the workflow trigger is `dynamic`. */
-export function isDynamicWorkflow(env: Env = getEnv()): boolean {
+export function isDynamicWorkflow(env: ReadOnlyEnv = getEnv()): boolean {
   return getWorkflowEventName(env) === "dynamic";
 }
 
 /** Determines whether we are running in default setup. */
-export function isDefaultSetup(env: Env = getEnv()): boolean {
+export function isDefaultSetup(env: ReadOnlyEnv = getEnv()): boolean {
   return isDynamicWorkflow(env);
 }
 

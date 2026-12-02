@@ -25,9 +25,9 @@ export function saveStateForTracerCleanup(
 }
 
 /**
- * Predicts the scratch directory `codeql database init` will use.
+ * Gets the CodeQL scratch directory from the environment, defaulting to the cluster working directory.
  */
-export function getExpectedCodeQLScratchDir(
+export function getCodeQLScratchDir(
   env: ReadOnlyEnv,
   dbLocation: string,
 ): string {

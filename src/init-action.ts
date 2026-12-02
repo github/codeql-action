@@ -44,7 +44,7 @@ import {
   makeDiagnostic,
   makeTelemetryDiagnostic,
 } from "./diagnostics";
-import { ActionsEnvVars, EnvVar } from "./environment";
+import { ActionsEnvVars, EnvVar, ReadOnlyEnv } from "./environment";
 import { Feature, FeatureEnablement, initFeatures } from "./feature-flags";
 import {
   loadRepositoryProperties,
@@ -86,7 +86,7 @@ import { ToolsDownloadStatusReport } from "./tools-download";
 import { ToolsFeature } from "./tools-features";
 import {
   getCombinedTracerConfig,
-  getExpectedCodeQLScratchDir,
+  getCodeQLScratchDir,
   saveStateForTracerCleanup,
   shouldEnableIndirectTracing,
 } from "./tracer-config";
@@ -717,7 +717,7 @@ async function run(
     // implementation of the CLI, we predict where those files will be created
     // and track them so they can be deleted later.
     if (await shouldEnableIndirectTracing(codeql, config)) {
-      config.codeQLScratchDir = getExpectedCodeQLScratchDir(
+      config.codeQLScratchDir = getCodeQLScratchDir(
         actionState.env,
         config.dbLocation,
       );
@@ -764,6 +764,14 @@ async function run(
 
     const tracerConfig = await getCombinedTracerConfig(logger, codeql, config);
     if (tracerConfig !== undefined) {
+      // Update the cleanup paths using the tracer configuration; the earlier
+      // prediction covers failures before this configuration is available.
+      const actualCodeQLScratchDirPath = getCodeQLScratchDir(
+        new ReadOnlyEnv(tracerConfig.env),
+        config.dbLocation,
+      );
+      config.codeQLScratchDir = actualCodeQLScratchDirPath;
+      saveStateForTracerCleanup(config.dbLocation, actualCodeQLScratchDirPath);
       for (const [key, value] of Object.entries(tracerConfig.env)) {
         actionState.env.export(key, value);
       }

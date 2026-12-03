@@ -1,4 +1,5 @@
 import { ActionState } from "../action-common";
+import * as defaults from "../defaults.json";
 import { Feature } from "../feature-flags";
 import {
   RepositoryProperties,
@@ -29,13 +30,61 @@ export type ComputedInput = {
 
 /**
  * Gets the computed `tools` input. This comes from either the workflow or
- * the repository property.
+ * the repository property. Logs a deprecation warning if the value is `latest`.
  *
  * @param action The Action state.
  * @param repositoryProperties The values of known repository properties.
  * @returns The computed input or `undefined` if there is no input.
  */
 export async function getToolsInput(
+  action: ActionState<["Logger", "Actions", "FeatureFlags"]>,
+  repositoryProperties: Partial<RepositoryProperties>,
+): Promise<ComputedInput | undefined> {
+  const toolsInput = await selectToolsInput(action, repositoryProperties);
+  if (toolsInput?.value === "latest") {
+    action.logger.warning(getToolsLatestDeprecationWarning(toolsInput.source));
+  }
+  return toolsInput;
+}
+
+/**
+ * Returns a warning that `tools: latest` is deprecated, which advises how to
+ * change the value where it was configured.
+ *
+ * @param source Where the `tools: latest` input was configured.
+ */
+function getToolsLatestDeprecationWarning(source: InputSource): string {
+  const property = `\`${RepositoryPropertyName.TOOLS}\` repository property`;
+  // A repository property value may start with '!' to take precedence over the
+  // workflow input, so ask users to replace `latest` rather than the whole value.
+  const advice: Record<InputSource, { remove: string; useLinked: string }> = {
+    [InputSource.Workflow]: {
+      remove: "remove the `tools` input",
+      useLinked: "change the `tools` input to `linked`",
+    },
+    [InputSource.RepositoryProperty]: {
+      remove: `remove the ${property}`,
+      useLinked: `replace \`latest\` with \`linked\` in the ${property}`,
+    },
+  };
+  return (
+    "`tools: latest` is deprecated and will be removed in a future major version of the CodeQL Action. " +
+    `Like \`tools: linked\`, it selects CodeQL version ${defaults.cliVersion}, the version shipped with this release of the Action, ` +
+    "rather than tracking the newest CodeQL release. " +
+    `To use the recommended version of CodeQL, ${advice[source].remove}. ` +
+    `To keep using the version shipped with the Action and remove this warning, ${advice[source].useLinked}.`
+  );
+}
+
+/**
+ * Selects the `tools` input from either the workflow or the repository
+ * property.
+ *
+ * @param action The Action state.
+ * @param repositoryProperties The values of known repository properties.
+ * @returns The selected input or `undefined` if there is no input.
+ */
+async function selectToolsInput(
   action: ActionState<["Logger", "Actions", "FeatureFlags"]>,
   repositoryProperties: Partial<RepositoryProperties>,
 ): Promise<ComputedInput | undefined> {

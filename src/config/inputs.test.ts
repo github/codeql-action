@@ -87,3 +87,54 @@ test("getToolsInput - returns repository property", async (t) => {
     .passes(t.deepEqual, expectedRepositoryPropertyResult);
   await target.passes(t.is, undefined);
 });
+
+function stubWorkflowToolsInput(value: string) {
+  return (actions: ActionsEnv) => {
+    sinon
+      .stub(actions, "getOptionalInput")
+      .withArgs(InputName.Tools)
+      .returns(value);
+  };
+}
+
+const latestDeprecationMessage = "`tools: latest` is deprecated";
+
+test("getToolsInput - warns about `latest` from the workflow input", async (t) => {
+  await callee(getToolsInput)
+    .withActions(stubWorkflowToolsInput("latest"))
+    .withArgs({})
+    .logs(
+      t,
+      latestDeprecationMessage,
+      "remove the `tools` input.",
+      "change the `tools` input to `linked`.",
+    )
+    .passes(t.deepEqual, { source: InputSource.Workflow, value: "latest" });
+});
+
+test("getToolsInput - warns about `latest` from an enforced repository property", async (t) => {
+  // The workflow input is ignored because the repository property starts with '!'.
+  await callee(getToolsInput)
+    .withActions(stubWorkflowToolsInput("linked"))
+    .withFeatures([Feature.ToolsRepositoryProperty])
+    .withArgs({ [RepositoryPropertyName.TOOLS]: "!latest" })
+    .logs(
+      t,
+      latestDeprecationMessage,
+      "remove the `github-codeql-tools` repository property.",
+      "replace `latest` with `linked` in the `github-codeql-tools` repository property.",
+    )
+    .notLogs(t, "`tools` input")
+    .passes(t.deepEqual, {
+      source: InputSource.RepositoryProperty,
+      value: "latest",
+    });
+});
+
+test("getToolsInput - does not warn about `linked`", async (t) => {
+  await callee(getToolsInput)
+    .withActions(stubWorkflowToolsInput("linked"))
+    .withArgs({})
+    .notLogs(t, latestDeprecationMessage)
+    .passes(t.deepEqual, { source: InputSource.Workflow, value: "linked" });
+});

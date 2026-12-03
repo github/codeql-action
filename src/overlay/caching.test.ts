@@ -2,7 +2,8 @@ import * as fs from "fs";
 import * as path from "path";
 
 import * as actionsCache from "@actions/cache";
-import * as glob from "@actions/glob";
+import * as cacheUtils from "@actions/cache/lib/internal/cacheUtils";
+import * as tar from "@actions/cache/lib/internal/tar";
 import test from "ava";
 import * as sinon from "sinon";
 
@@ -217,9 +218,10 @@ testDownloadOverlayBaseDatabaseFromCache.serial(
 );
 
 test.serial(
-  "getOverlayBaseDatabaseCachePaths excludes log, temp, and working directories",
+  "getOverlayBaseDatabaseCachePaths excludes log, temp, and working directories at any depth from cache archive",
   async (t) => {
     await withTmpDir(async (tmpDir) => {
+      process.env["GITHUB_WORKSPACE"] = tmpDir;
       const dbLocation = path.join(tmpDir, "db");
       const files = [
         "base-database-oids.json",
@@ -228,7 +230,10 @@ test.serial(
         "temp/tracingEnvironment/start-tracing.json",
         "working/tracer.environment",
         "java/codeql-database.yml",
-        "java/db-java/data",
+        "java/db-java/default/ffe.db",
+        "java/db-java/log/deep.log",
+        "java/db-java/temp/deep.tmp",
+        "java/db-java/working/deep.lock",
         "java/src.zip",
         "java/log/java.log",
         "java/temp/cache.tmp",
@@ -245,20 +250,41 @@ test.serial(
         languages: [BuiltInLanguage.java],
       });
       const patterns = getOverlayBaseDatabaseCachePaths(config);
-      const globber = await glob.create(patterns.join("\n"), {
-        implicitDescendants: false,
-      });
-      const matchedPaths = (await globber.glob())
-        .map((matchedPath) =>
-          path.relative(dbLocation, matchedPath).replaceAll("\\", "/"),
-        )
-        .sort();
+      const resolvedPaths = await cacheUtils.resolvePaths(patterns);
+      const archiveFolder = path.join(tmpDir, "archive");
+      await fs.promises.mkdir(archiveFolder, { recursive: true });
+      const compressionMethod = await cacheUtils.getCompressionMethod();
+      const archiveFile = path.join(
+        archiveFolder,
+        cacheUtils.getCacheFileName(compressionMethod),
+      );
+      await tar.createTar(archiveFolder, resolvedPaths, compressionMethod);
 
-      t.deepEqual(matchedPaths, [
+      await fs.promises.rm(dbLocation, { recursive: true, force: true });
+      await tar.extractTar(archiveFile, compressionMethod);
+
+      const extractedFiles: string[] = [];
+      const walk = async (dir: string) => {
+        for (const entry of await fs.promises.readdir(dir, {
+          withFileTypes: true,
+        })) {
+          const fullPath = path.join(dir, entry.name);
+          if (entry.isDirectory()) {
+            await walk(fullPath);
+          } else {
+            extractedFiles.push(
+              path.relative(dbLocation, fullPath).replaceAll("\\", "/"),
+            );
+          }
+        }
+      };
+      await walk(dbLocation);
+
+      t.deepEqual(extractedFiles.sort(), [
         "base-database-oids.json",
         "codeql-database.yml",
         "java/codeql-database.yml",
-        "java/db-java",
+        "java/db-java/default/ffe.db",
         "java/src.zip",
       ]);
     });

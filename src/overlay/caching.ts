@@ -218,28 +218,21 @@ const EXCLUDED_DATABASE_DIRECTORIES = ["log", "temp", "working"];
 
 /**
  * Returns the path patterns for caching the overlay-base database, excluding
- * `log`, `temp`, and `working` directories at both the cluster and
- * per-language levels.
+ * `log`, `temp`, and `working` directories.
+ *
+ * Negating directory matches with a trailing separator ensures `@actions/glob`
+ * yields only files to `tar` rather than parent directories, preventing `tar`
+ * recursion from archiving excluded subdirectories at any depth.
  */
 export function getOverlayBaseDatabaseCachePaths(config: Config): string[] {
   const dbLocation = path.resolve(config.dbLocation);
-  const paths = [
-    path.join(dbLocation, "*"),
+  return [
+    path.join(dbLocation, "**"),
+    `!${path.join(dbLocation, "**")}${path.sep}`,
     ...EXCLUDED_DATABASE_DIRECTORIES.map(
-      (dir) => `!${path.join(dbLocation, dir)}`,
+      (dir) => `!${path.join(dbLocation, "**", dir, "**")}`,
     ),
   ];
-  for (const language of [...config.languages].sort()) {
-    const languageDbPath = getCodeQLDatabasePath(config, language);
-    paths.push(
-      `!${languageDbPath}`,
-      path.join(languageDbPath, "*"),
-      ...EXCLUDED_DATABASE_DIRECTORIES.map(
-        (dir) => `!${path.join(languageDbPath, dir)}`,
-      ),
-    );
-  }
-  return paths;
 }
 
 export interface OverlayBaseDatabaseDownloadStats {

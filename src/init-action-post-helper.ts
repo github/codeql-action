@@ -57,9 +57,6 @@ import {
   getWorkflow,
 } from "./workflow";
 
-// CodeQL CLIs before this version may retain files containing secrets in the database.
-const CODEQL_CLI_SAFE_DEBUG_ARTIFACTS_MINIMUM_VERSION = "2.27.7";
-
 export interface UploadFailedSarifResult extends uploadLib.UploadStatusReport {
   /** If there was an error while uploading a failed run, this is its message. */
   upload_failed_run_error?: string;
@@ -373,28 +370,27 @@ export async function tryUploadSarifIfRunFailed(
   }
 }
 
-/** Checks whether database debug artifacts are safe to upload. */
-async function cliOmitsSecretsFromDatabase(
+/** Checks whether the `debug_artifacts` feature flag is enabled. */
+async function cliCanUploadDebugArtifacts(
   codeql: CodeQL,
+  features: FeatureEnablement,
   logger: Logger,
 ): Promise<boolean> {
   try {
-    if (
-      await codeql.isVersionAtLeast(
-        CODEQL_CLI_SAFE_DEBUG_ARTIFACTS_MINIMUM_VERSION,
-      )
-    )
-      return true;
+    if (!(await features.getValue(Feature.DebugArtifacts, codeql))) {
+      logger.warning(
+        "Skipping debug-artifact upload because the `debug_artifacts` feature is disabled.",
+      );
+      return false;
+    }
   } catch (e) {
     logger.warning(
-      `Failed to determine CodeQL CLI version: ${getErrorMessage(e)}`,
+      `Skipping debug-artifact upload because the debug_artifacts feature could not be checked: ${getErrorMessage(e)}`,
     );
+    return false;
   }
-  logger.warning(
-    `Skipping debug-artifact upload because CodeQL CLI ${CODEQL_CLI_SAFE_DEBUG_ARTIFACTS_MINIMUM_VERSION} or newer is required. ` +
-      "Older versions may include sensitive files in debug artifacts.",
-  );
-  return false;
+
+  return true;
 }
 
 /**
@@ -469,7 +465,7 @@ export async function uploadFailureInfo(
 
   // Upload appropriate Actions artifacts for debugging
   if (config.debugMode && hasConfigKey(config, "dbLocation")) {
-    if (await cliOmitsSecretsFromDatabase(codeql, logger)) {
+    if (await cliCanUploadDebugArtifacts(codeql, features, logger)) {
       logger.info(
         "Debug mode is on. Uploading available database bundles and logs as Actions debugging artifacts...",
       );

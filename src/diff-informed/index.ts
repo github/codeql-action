@@ -118,9 +118,17 @@ export async function prepareDiffInformedAnalysis(
 export interface DiffThunkRange {
   /** Relative path from the repository root, using forward slashes as separators. */
   path: string;
-  /** The starting line of the change (1-based and inclusive). */
+  /**
+   * The starting line of the change (1-based and inclusive).
+   *
+   * If this has the special value of 0, then the range covers the entire file.
+   */
   startLine: number;
-  /** The last line of the change (1-based and inclusive). */
+  /**
+   * The last line of the change (1-based and inclusive).
+   *
+   * If this has the special value of 0, then the range covers the entire file.
+   */
   endLine: number;
 }
 
@@ -147,7 +155,9 @@ export function writeDiffRangesJsonFile(
  * Reads an array of {@link DiffThunkRange} objects from the file given by {@link jsonFilePath}.
  *
  * @param logger The logger to use.
- * @returns The array of {@link DiffThunkRange} objects or `undefined` if the file couldn't be read.
+ *
+ * @throws If the file can't be read from.
+ * @returns The array of {@link DiffThunkRange} objects or `undefined` if the file doesn't exist or couldn't be parsed.
  */
 export function readDiffRangesJsonFile(
   logger: Logger,

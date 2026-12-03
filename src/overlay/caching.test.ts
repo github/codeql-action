@@ -2,6 +2,7 @@ import * as fs from "fs";
 import * as path from "path";
 
 import * as actionsCache from "@actions/cache";
+import * as glob from "@actions/glob";
 import test from "ava";
 import * as sinon from "sinon";
 
@@ -26,7 +27,7 @@ import {
   getCacheRestoreKeyPrefix,
   getCacheSaveKey,
   getCodeQlVersionsForOverlayBaseDatabases,
-  moveLogDirectoriesOutOfDatabase,
+  getOverlayBaseDatabaseCachePaths,
 } from "./caching";
 import { OverlayDatabaseMode } from "./overlay-database-mode";
 
@@ -86,14 +87,11 @@ const testDownloadOverlayBaseDatabaseFromCache = makeMacro({
 
       sinon.stub(environment, "isInTestMode").returns(testCase.isInTestMode);
 
+      const restoreCacheStub = sinon.stub(actionsCache, "restoreCache");
       if (testCase.restoreCacheResult instanceof Error) {
-        sinon
-          .stub(actionsCache, "restoreCache")
-          .rejects(testCase.restoreCacheResult);
+        restoreCacheStub.rejects(testCase.restoreCacheResult);
       } else {
-        sinon
-          .stub(actionsCache, "restoreCache")
-          .resolves(testCase.restoreCacheResult);
+        restoreCacheStub.resolves(testCase.restoreCacheResult);
       }
 
       sinon
@@ -120,6 +118,10 @@ const testDownloadOverlayBaseDatabaseFromCache = makeMacro({
 
       if (expectDownloadSuccess) {
         t.truthy(result);
+        t.deepEqual(
+          restoreCacheStub.firstCall.args[0],
+          getOverlayBaseDatabaseCachePaths(config),
+        );
       } else {
         t.is(result, undefined);
       }
@@ -215,113 +217,53 @@ testDownloadOverlayBaseDatabaseFromCache.serial(
 );
 
 test.serial(
-  "moveLogDirectoriesOutOfDatabase moves log directories out and back",
+  "getOverlayBaseDatabaseCachePaths excludes log, temp, and working directories",
   async (t) => {
     await withTmpDir(async (tmpDir) => {
-      const { config, dbLocation, logFiles } =
-        await createDatabaseWithLogs(tmpDir);
-
-      const restore = await moveLogDirectoriesOutOfDatabase(
-        config,
-        new RecordingLogger(),
-      );
-
-      t.truthy(restore);
-      for (const logFile of logFiles) {
-        t.false(fs.existsSync(logFile));
+      const dbLocation = path.join(tmpDir, "db");
+      const files = [
+        "base-database-oids.json",
+        "codeql-database.yml",
+        "log/cluster.log",
+        "temp/tracingEnvironment/start-tracing.json",
+        "working/tracer.environment",
+        "java/codeql-database.yml",
+        "java/db-java/data",
+        "java/src.zip",
+        "java/log/java.log",
+        "java/temp/cache.tmp",
+        "java/working/lock",
+      ];
+      for (const file of files) {
+        const fullPath = path.join(dbLocation, file);
+        await fs.promises.mkdir(path.dirname(fullPath), { recursive: true });
+        await fs.promises.writeFile(fullPath, "{}");
       }
-      t.true(fs.existsSync(path.join(dbLocation, "java/db-java/data")));
 
-      restore!();
+      const config = createTestConfig({
+        dbLocation,
+        languages: [BuiltInLanguage.java],
+      });
+      const patterns = getOverlayBaseDatabaseCachePaths(config);
+      const globber = await glob.create(patterns.join("\n"), {
+        implicitDescendants: false,
+      });
+      const matchedPaths = (await globber.glob())
+        .map((matchedPath) =>
+          path.relative(dbLocation, matchedPath).replaceAll("\\", "/"),
+        )
+        .sort();
 
-      for (const logFile of logFiles) {
-        t.true(fs.existsSync(logFile));
-      }
-      t.deepEqual(await fs.promises.readdir(tmpDir), ["db"]);
+      t.deepEqual(matchedPaths, [
+        "base-database-oids.json",
+        "codeql-database.yml",
+        "java/codeql-database.yml",
+        "java/db-java",
+        "java/src.zip",
+      ]);
     });
   },
 );
-
-test.serial(
-  "moveLogDirectoriesOutOfDatabase moves log directories back if a move fails",
-  async (t) => {
-    await withTmpDir(async (tmpDir) => {
-      const { config, logFiles } = await createDatabaseWithLogs(tmpDir);
-      const renameStub = sinon.stub(fs.promises, "rename").callThrough();
-      renameStub.onSecondCall().rejects(new Error("rename failed"));
-
-      const restore = await moveLogDirectoriesOutOfDatabase(
-        config,
-        new RecordingLogger(),
-      );
-
-      t.is(restore, undefined);
-      for (const logFile of logFiles) {
-        t.true(fs.existsSync(logFile));
-      }
-      t.deepEqual(await fs.promises.readdir(tmpDir), ["db"]);
-    });
-  },
-);
-
-test.serial(
-  "moveLogDirectoriesOutOfDatabase warns if staging directory removal fails",
-  async (t) => {
-    await withTmpDir(async (tmpDir) => {
-      const { config, logFiles } = await createDatabaseWithLogs(tmpDir);
-      const logger = new RecordingLogger();
-      const restore = await moveLogDirectoriesOutOfDatabase(config, logger);
-      const stagingDirectory = path.join(
-        tmpDir,
-        (await fs.promises.readdir(tmpDir)).find((name) =>
-          name.startsWith("db-logs-"),
-        )!,
-      );
-      await fs.promises.writeFile(
-        path.join(stagingDirectory, "unrestored.log"),
-        "log",
-      );
-
-      t.truthy(restore);
-      restore!();
-
-      t.is(logger.messages.length, 1);
-      t.is(logger.messages[0].type, "warning");
-      t.true(
-        logger.hasMessage(
-          `Failed to delete temporary log directory ${stagingDirectory}:`,
-        ),
-      );
-      t.true(logger.hasMessage(/ENOTEMPTY/));
-      t.true(fs.existsSync(path.join(stagingDirectory, "unrestored.log")));
-      for (const logFile of logFiles) {
-        t.true(fs.existsSync(logFile));
-      }
-    });
-  },
-);
-
-async function createDatabaseWithLogs(tmpDir: string) {
-  const dbLocation = path.join(tmpDir, "db");
-  const files = [
-    "log/cluster.log",
-    "java/log/java.log",
-    "java/db-java/data",
-    "base-database-oids.json",
-  ];
-  for (const file of files) {
-    await fs.promises.mkdir(path.dirname(path.join(dbLocation, file)), {
-      recursive: true,
-    });
-    await fs.promises.writeFile(path.join(dbLocation, file), "{}");
-  }
-  const config = createTestConfig({
-    dbLocation,
-    languages: [BuiltInLanguage.java],
-  });
-  const logFiles = files.slice(0, 2).map((file) => path.join(dbLocation, file));
-  return { config, dbLocation, logFiles };
-}
 
 test.serial("overlay-base database cache keys remain stable", async (t) => {
   const logger = new RecordingLogger();

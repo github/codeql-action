@@ -160,145 +160,86 @@ export async function cleanupAndUploadOverlayBaseDatabaseToCache(
 
   const dbLocation = config.dbLocation;
 
-  // The log directories are kept on disk for the debug artifacts, but are
-  // temporarily moved out of the database while it is cached so that they are
-  // not uploaded.
-  const restoreLogDirectories = await moveLogDirectoriesOutOfDatabase(
-    config,
-    logger,
-  );
-  if (restoreLogDirectories === undefined) {
+  const databaseSizeBytes = await tryGetFolderBytes(dbLocation, logger);
+  if (databaseSizeBytes === undefined) {
     logger.warning(
-      "Failed to move log directories out of the database. " +
+      "Failed to determine database size. " +
         "Skip uploading overlay-base database to cache.",
     );
     return false;
   }
 
-  try {
-    const databaseSizeBytes = await tryGetFolderBytes(dbLocation, logger);
-    if (databaseSizeBytes === undefined) {
-      logger.warning(
-        "Failed to determine database size. " +
-          "Skip uploading overlay-base database to cache.",
-      );
-      return false;
-    }
-
-    if (databaseSizeBytes > OVERLAY_BASE_DATABASE_MAX_UPLOAD_SIZE_BYTES) {
-      const databaseSizeMB = Math.round(databaseSizeBytes / 1_000_000);
-      logger.warning(
-        `Database size (${databaseSizeMB} MB) ` +
-          `exceeds maximum upload size (${OVERLAY_BASE_DATABASE_MAX_UPLOAD_SIZE_MB} MB). ` +
-          "Skip uploading overlay-base database to cache.",
-      );
-      return false;
-    }
-
-    const codeQlVersion = (await codeql.getVersion()).version;
-    const cacheSaveKey = await getCacheSaveKey(
-      config,
-      codeQlVersion,
-      checkoutPath,
-      logger,
+  if (databaseSizeBytes > OVERLAY_BASE_DATABASE_MAX_UPLOAD_SIZE_BYTES) {
+    const databaseSizeMB = Math.round(databaseSizeBytes / 1_000_000);
+    logger.warning(
+      `Database size (${databaseSizeMB} MB) ` +
+        `exceeds maximum upload size (${OVERLAY_BASE_DATABASE_MAX_UPLOAD_SIZE_MB} MB). ` +
+        "Skip uploading overlay-base database to cache.",
     );
-    logger.info(
-      `Uploading overlay-base database to Actions cache with key ${cacheSaveKey}`,
-    );
-
-    try {
-      await actionsCache.saveCache([dbLocation], cacheSaveKey);
-    } catch (error) {
-      logger.warning(
-        "Failed to upload overlay-base database to cache: " +
-          `${error instanceof Error ? error.message : String(error)}`,
-      );
-      return false;
-    }
-    logger.info(
-      `Successfully uploaded overlay-base database from ${dbLocation}`,
-    );
-    return true;
-  } finally {
-    restoreLogDirectories();
+    return false;
   }
+
+  const codeQlVersion = (await codeql.getVersion()).version;
+  const cacheSaveKey = await getCacheSaveKey(
+    config,
+    codeQlVersion,
+    checkoutPath,
+    logger,
+  );
+  logger.info(
+    `Uploading overlay-base database to Actions cache with key ${cacheSaveKey}`,
+  );
+
+  try {
+    const cacheId = await waitForResultWithTimeLimit(
+      MAX_CACHE_OPERATION_MS,
+      actionsCache.saveCache(
+        getOverlayBaseDatabaseCachePaths(config),
+        cacheSaveKey,
+      ),
+      () => {},
+    );
+    if (cacheId === undefined) {
+      logger.warning("Timed out while uploading overlay-base database");
+      return false;
+    }
+  } catch (error) {
+    logger.warning(
+      "Failed to upload overlay-base database to cache: " +
+        `${error instanceof Error ? error.message : String(error)}`,
+    );
+    return false;
+  }
+  logger.info(`Successfully uploaded overlay-base database from ${dbLocation}`);
+  return true;
 }
 
+const EXCLUDED_DATABASE_DIRECTORIES = ["log", "temp", "working"];
+
 /**
- * Moves the cluster-level and per-language `log` directories out of the
- * database into a staging directory next to it, so that they are not included
- * in the overlay-base database cache.
- *
- * @returns A function that moves the log directories back, or `undefined` if
- * the log directories could not be moved. In that case, any log directories
- * that were already moved have been moved back.
+ * Returns the path patterns for caching the overlay-base database, excluding
+ * `log`, `temp`, and `working` directories at both the cluster and
+ * per-language levels.
  */
-export async function moveLogDirectoriesOutOfDatabase(
-  config: Config,
-  logger: Logger,
-): Promise<(() => void) | undefined> {
-  const logDirectories = [
-    path.join(config.dbLocation, "log"),
-    ...config.languages.map((language) =>
-      path.join(getCodeQLDatabasePath(config, language), "log"),
+export function getOverlayBaseDatabaseCachePaths(config: Config): string[] {
+  const dbLocation = path.resolve(config.dbLocation);
+  const paths = [
+    path.join(dbLocation, "*"),
+    ...EXCLUDED_DATABASE_DIRECTORIES.map(
+      (dir) => `!${path.join(dbLocation, dir)}`,
     ),
-  ].filter((logDirectory) => fs.existsSync(logDirectory));
-
-  if (logDirectories.length === 0) {
-    return () => {};
-  }
-
-  // Stage next to the database so each move is a same-filesystem rename:
-  // renames are atomic, and moving across filesystems can fail with EXDEV.
-  let stagingDirectory: string;
-  try {
-    stagingDirectory = await fs.promises.mkdtemp(
-      `${path.resolve(config.dbLocation)}-logs-`,
+  ];
+  for (const language of [...config.languages].sort()) {
+    const languageDbPath = getCodeQLDatabasePath(config, language);
+    paths.push(
+      `!${languageDbPath}`,
+      path.join(languageDbPath, "*"),
+      ...EXCLUDED_DATABASE_DIRECTORIES.map(
+        (dir) => `!${path.join(languageDbPath, dir)}`,
+      ),
     );
-  } catch (e) {
-    logger.warning(
-      `Failed to create a staging directory for log directories: ${getErrorMessage(e)}`,
-    );
-    return undefined;
   }
-
-  const moved: Array<{ original: string; staged: string }> = [];
-  const restore = () => {
-    for (const { original, staged } of moved) {
-      try {
-        fs.renameSync(staged, original);
-      } catch (e) {
-        logger.warning(
-          `Failed to move log directory ${staged} back to ${original}: ${getErrorMessage(e)}`,
-        );
-      }
-    }
-    try {
-      fs.rmdirSync(stagingDirectory);
-    } catch (e) {
-      // Leave the staging directory in place if it still contains logs that
-      // could not be restored.
-      logger.warning(
-        `Failed to delete temporary log directory ${stagingDirectory}: ${getErrorMessage(e)}`,
-      );
-    }
-  };
-
-  try {
-    for (const [index, original] of logDirectories.entries()) {
-      const staged = path.join(stagingDirectory, String(index));
-      await fs.promises.rename(original, staged);
-      moved.push({ original, staged });
-    }
-  } catch (e) {
-    logger.warning(
-      `Failed to move log directories out of the database: ${getErrorMessage(e)}`,
-    );
-    // Put back any directories already moved before aborting the cache save.
-    restore();
-    return undefined;
-  }
-  return restore;
+  return paths;
 }
 
 export interface OverlayBaseDatabaseDownloadStats {
@@ -380,7 +321,7 @@ export async function downloadOverlayBaseDatabaseFromCache(
       // of a hung cache service, not just slow download speed.
       MAX_CACHE_OPERATION_MS,
       actionsCache.restoreCache(
-        [dbLocation],
+        getOverlayBaseDatabaseCachePaths(config),
         cacheRestoreKeyPrefix,
         [cacheRestoreKeyPrefix],
         {

@@ -218,12 +218,14 @@ function main() {
     releases,
   );
 
+  // Determine whether either the minimum or maximum version has changed.
+  const newMinimumVersion =
+    newCompatibilityData.minimumVersion !== apiCompatibilityData.minimumVersion;
+  const newMaximumVersion =
+    newCompatibilityData.maximumVersion !== apiCompatibilityData.maximumVersion;
+
   // If the version range has changed, write the updates to `API_COMPATIBILITY_FILE`.
-  if (
-    newCompatibilityData.minimumVersion !==
-      apiCompatibilityData.minimumVersion ||
-    newCompatibilityData.maximumVersion !== apiCompatibilityData.maximumVersion
-  ) {
+  if (newMinimumVersion || newMaximumVersion) {
     const data = JSON.stringify(newCompatibilityData);
     fs.writeFileSync(API_COMPATIBILITY_FILE, `${data}\n`);
 

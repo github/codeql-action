@@ -5,6 +5,7 @@ import { ActionsEnv } from "../actions-util";
 import { Feature } from "../feature-flags";
 import { RepositoryPropertyName } from "../feature-flags/properties";
 import { callee } from "../testing-utils";
+import { ConfigurationError } from "../util";
 
 import { ComputedInput, getToolsInput, InputName, InputSource } from "./inputs";
 
@@ -99,10 +100,10 @@ function stubWorkflowToolsInput(value: string) {
 
 const latestDeprecationMessage = "`tools: latest` is deprecated";
 
-test("getToolsInput - warns about `latest` from the workflow input", async (t) => {
+test("getToolsInput - warns about `latest` from the workflow input before v5", async (t) => {
   await callee(getToolsInput)
     .withActions(stubWorkflowToolsInput("latest"))
-    .withArgs({})
+    .withArgs({}, "4.39.6")
     .logs(
       t,
       latestDeprecationMessage,
@@ -112,12 +113,12 @@ test("getToolsInput - warns about `latest` from the workflow input", async (t) =
     .passes(t.deepEqual, { source: InputSource.Workflow, value: "latest" });
 });
 
-test("getToolsInput - warns about `latest` from an enforced repository property", async (t) => {
+test("getToolsInput - warns about `latest` from an enforced repository property before v5", async (t) => {
   // The workflow input is ignored because the repository property starts with '!'.
   await callee(getToolsInput)
     .withActions(stubWorkflowToolsInput("linked"))
     .withFeatures([Feature.ToolsRepositoryProperty])
-    .withArgs({ [RepositoryPropertyName.TOOLS]: "!latest" })
+    .withArgs({ [RepositoryPropertyName.TOOLS]: "!latest" }, "4.39.6")
     .logs(
       t,
       latestDeprecationMessage,
@@ -128,6 +129,21 @@ test("getToolsInput - warns about `latest` from an enforced repository property"
     .passes(t.deepEqual, {
       source: InputSource.RepositoryProperty,
       value: "latest",
+    });
+});
+
+test("getToolsInput - throws a configuration error for `latest` from v5", async (t) => {
+  await callee(getToolsInput)
+    .withActions(stubWorkflowToolsInput("latest"))
+    .withArgs({}, "5.0.0")
+    .notLogs(t, latestDeprecationMessage)
+    .throws(t, {
+      instanceOf: ConfigurationError,
+      message:
+        "`tools: latest` is not supported by CodeQL Action v5 and later. " +
+        "Like `tools: linked`, it selected the version of CodeQL shipped with the Action. " +
+        "To use the recommended version of CodeQL, remove the `tools` input. " +
+        "To keep using the version of CodeQL shipped with the Action, change the `tools` input to `linked`.",
     });
 });
 

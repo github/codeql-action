@@ -370,8 +370,8 @@ export async function tryUploadSarifIfRunFailed(
   }
 }
 
-/** Checks whether the `debug_artifacts` feature flag is enabled. */
-async function cliCanUploadDebugArtifacts(
+/** Checks whether debug artifact uploads are enabled. */
+async function isDebugArtifactEnabled(
   codeql: CodeQL,
   features: FeatureEnablement,
   logger: Logger,
@@ -465,7 +465,7 @@ export async function uploadFailureInfo(
 
   // Upload appropriate Actions artifacts for debugging
   if (config.debugMode && hasConfigKey(config, "dbLocation")) {
-    if (await cliCanUploadDebugArtifacts(codeql, features, logger)) {
+    if (await isDebugArtifactEnabled(codeql, features, logger)) {
       logger.info(
         "Debug mode is on. Uploading available database bundles and logs as Actions debugging artifacts...",
       );

@@ -376,21 +376,14 @@ async function isDebugArtifactEnabled(
   action: ActionState<["Logger", "FeatureFlags"]>,
   codeql: CodeQL,
 ): Promise<boolean> {
-  try {
-    if (!(await action.features.getValue(Feature.DebugArtifacts, codeql))) {
-      action.logger.warning(
-        "Skipping debug-artifact upload because the `debug_artifacts` feature is disabled.",
-      );
-      return false;
-    }
-  } catch (e) {
-    action.logger.warning(
-      `Skipping debug-artifact upload because the debug_artifacts feature could not be checked: ${getErrorMessage(e)}`,
-    );
-    return false;
+  if (await action.features.getValue(Feature.DebugArtifacts, codeql)) {
+    return true;
   }
 
-  return true;
+  action.logger.warning(
+    "Debug mode is enabled, but the `debug_artifacts` feature is disabled: skipping debug artifact upload.",
+  );
+  return false;
 }
 
 /**

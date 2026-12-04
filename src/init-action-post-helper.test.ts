@@ -164,7 +164,7 @@ for (const version of ["2.27.6", "2.27.7", "2.28.0"]) {
                 {
                   type: "warning",
                   message:
-                    "Skipping debug-artifact upload because the `debug_artifacts` feature is disabled.",
+                    "Debug mode is enabled, but the `debug_artifacts` feature is disabled: skipping debug artifact upload.",
                 },
               ],
         );
@@ -211,7 +211,7 @@ test.serial(
           {
             type: "warning",
             message:
-              "Skipping debug-artifact upload because the `debug_artifacts` feature is disabled.",
+              "Debug mode is enabled, but the `debug_artifacts` feature is disabled: skipping debug artifact upload.",
           },
         ],
       );
@@ -220,7 +220,7 @@ test.serial(
 );
 
 test.serial(
-  "init-post skips debug artifact upload if the feature check fails",
+  "init-post propagates a failed debug artifact feature check",
   async (t) => {
     await util.withTmpDir(async (tmpDir) => {
       setupActionsVars(tmpDir, tmpDir);
@@ -233,36 +233,33 @@ test.serial(
         .stub(features, "getValue")
         .rejects(new Error("Feature check failed"));
 
-      await initActionPostHelper.uploadFailureInfo(
-        uploadAllAvailableDebugArtifactsSpy,
-        printDebugLogsSpy,
-        mockCodeQLVersion("2.27.7"),
-        createTestConfig({ debugMode: true }),
-        parseRepositoryNwo("github/codeql-action"),
-        features,
-        "success",
-        getTestEnv(),
-        logger,
+      await t.throwsAsync(
+        initActionPostHelper.uploadFailureInfo(
+          uploadAllAvailableDebugArtifactsSpy,
+          printDebugLogsSpy,
+          mockCodeQLVersion("2.27.7"),
+          createTestConfig({ debugMode: true }),
+          parseRepositoryNwo("github/codeql-action"),
+          features,
+          "success",
+          getTestEnv(),
+          logger,
+        ),
+        { message: "Feature check failed" },
       );
 
       t.true(uploadAllAvailableDebugArtifactsSpy.notCalled);
-      t.true(printDebugLogsSpy.calledOnce);
+      t.true(printDebugLogsSpy.notCalled);
       t.deepEqual(
         logger.messages.filter((message) => message.type === "warning"),
-        [
-          {
-            type: "warning",
-            message:
-              "Skipping debug-artifact upload because the debug_artifacts feature could not be checked: Feature check failed",
-          },
-        ],
+        [],
       );
     });
   },
 );
 
 test.serial(
-  "init-post skips debug artifact upload if version check fails",
+  "init-post propagates a failed debug artifact version check",
   async (t) => {
     return await util.withTmpDir(async (tmpDir) => {
       const uploadAllAvailableDebugArtifactsSpy = sinon.spy();
@@ -280,30 +277,27 @@ test.serial(
           .rejects(new Error("Version check failed")),
       });
 
-      await initActionPostHelper.uploadFailureInfo(
-        uploadAllAvailableDebugArtifactsSpy,
-        printDebugLogsSpy,
-        codeqlObject,
-        createTestConfig({ debugMode: true }),
-        parseRepositoryNwo("github/codeql-action"),
-        features,
-        "success",
-        getTestEnv(),
-        logger,
+      await t.throwsAsync(
+        initActionPostHelper.uploadFailureInfo(
+          uploadAllAvailableDebugArtifactsSpy,
+          printDebugLogsSpy,
+          codeqlObject,
+          createTestConfig({ debugMode: true }),
+          parseRepositoryNwo("github/codeql-action"),
+          features,
+          "success",
+          getTestEnv(),
+          logger,
+        ),
+        { message: "Version check failed" },
       );
 
       t.true(uploadAllAvailableDebugArtifactsSpy.notCalled);
-      t.true(printDebugLogsSpy.calledOnce);
+      t.true(printDebugLogsSpy.notCalled);
       t.true(getValueSpy.calledOnceWith(Feature.DebugArtifacts, codeqlObject));
       t.deepEqual(
         logger.messages.filter((message) => message.type === "warning"),
-        [
-          {
-            type: "warning",
-            message:
-              "Skipping debug-artifact upload because the debug_artifacts feature could not be checked: Version check failed",
-          },
-        ],
+        [],
       );
     });
   },

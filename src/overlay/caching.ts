@@ -214,24 +214,23 @@ export async function cleanupAndUploadOverlayBaseDatabaseToCache(
   return true;
 }
 
-const EXCLUDED_DATABASE_DIRECTORIES = ["log", "temp", "working"];
-
 /**
  * Returns the path patterns for caching the overlay-base database, excluding
  * `log`, `temp`, and `working` directories.
- *
- * Negating directory matches with a trailing separator ensures `@actions/glob`
- * yields only files to `tar` rather than parent directories, preventing `tar`
- * recursion from archiving excluded subdirectories at any depth.
  */
 export function getOverlayBaseDatabaseCachePaths(config: Config): string[] {
   const dbLocation = path.resolve(config.dbLocation);
   return [
+    // Include everything under the database directory.
     path.join(dbLocation, "**"),
+    // Exclude directory entries so tar only archives matched files, not directory trees.
     `!${path.join(dbLocation, "**")}${path.sep}`,
-    ...EXCLUDED_DATABASE_DIRECTORIES.map(
-      (dir) => `!${path.join(dbLocation, "**", dir, "**")}`,
-    ),
+    // Exclude log directories at any depth.
+    `!${path.join(dbLocation, "**", "log", "**")}`,
+    // Exclude temp directories at any depth.
+    `!${path.join(dbLocation, "**", "temp", "**")}`,
+    // Exclude working directories at any depth.
+    `!${path.join(dbLocation, "**", "working", "**")}`,
   ];
 }
 

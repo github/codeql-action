@@ -21,6 +21,10 @@ export enum Feature {
   CppDependencyInstallation = "cpp_dependency_installation_enabled",
   CsharpCacheBuildModeNone = "csharp_cache_bmn",
   CsharpNewCacheKey = "csharp_new_cache_key",
+  /**
+   * Controls whether to allow the uploading of debug artifacts (e.g. for security purposes).
+   * Currently gated to CodeQL CLI v2.27.7 or later.
+   */
   DebugArtifacts = "debug_artifacts",
   DiffInformedQueries = "diff_informed_queries",
   DisableCsharpBuildless = "disable_csharp_buildless",

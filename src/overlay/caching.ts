@@ -217,6 +217,10 @@ export async function cleanupAndUploadOverlayBaseDatabaseToCache(
 /**
  * Returns the path patterns for caching the overlay-base database, excluding
  * `log`, `temp`, and `working` directories.
+ *
+ * `saveCache` and `restoreCache` must use exactly the same paths, because
+ * `@actions/cache` derives the cache version from them. If they differ, the
+ * cache will not be restored.
  */
 export function getOverlayBaseDatabaseCachePaths(config: Config): string[] {
   const dbLocation = path.resolve(config.dbLocation);

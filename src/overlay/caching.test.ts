@@ -242,11 +242,9 @@ test.serial(
         await fs.promises.writeFile(fullPath, "{}");
       }
 
-      const config = createTestConfig({
-        dbLocation,
-        languages: [BuiltInLanguage.java],
-      });
-      const patterns = getOverlayBaseDatabaseCachePaths(config);
+      const patterns = getOverlayBaseDatabaseCachePaths(
+        createTestConfig({ dbLocation }),
+      );
       const resolvedPaths = await cacheUtils.resolvePaths(patterns);
       const archiveFolder = path.join(tmpDir, "archive");
       await fs.promises.mkdir(archiveFolder, { recursive: true });
@@ -260,29 +258,21 @@ test.serial(
       await fs.promises.rm(dbLocation, { recursive: true, force: true });
       await tar.extractTar(archiveFile, compressionMethod);
 
-      const extractedFiles: string[] = [];
-      const walk = async (dir: string) => {
-        for (const entry of await fs.promises.readdir(dir, {
-          withFileTypes: true,
-        })) {
-          const fullPath = path.join(dir, entry.name);
-          if (entry.isDirectory()) {
-            await walk(fullPath);
-          } else {
-            extractedFiles.push(
-              path.relative(dbLocation, fullPath).replaceAll("\\", "/"),
-            );
-          }
-        }
-      };
-      await walk(dbLocation);
-
-      t.deepEqual(extractedFiles.sort(), [
-        "base-database-oids.json",
-        "java/codeql-database.yml",
-        "java/db-java/default/ffe.db",
-        "java/src.zip",
-      ]);
+      const entries = await fs.promises.readdir(dbLocation, {
+        recursive: true,
+      });
+      t.deepEqual(
+        entries.map((entry) => entry.split(path.sep).join("/")).sort(),
+        [
+          "base-database-oids.json",
+          "java",
+          "java/codeql-database.yml",
+          "java/db-java",
+          "java/db-java/default",
+          "java/db-java/default/ffe.db",
+          "java/src.zip",
+        ],
+      );
     });
   },
 );

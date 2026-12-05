@@ -43,7 +43,7 @@ const OVERLAY_BASE_DATABASE_MAX_UPLOAD_SIZE_BYTES =
   OVERLAY_BASE_DATABASE_MAX_UPLOAD_SIZE_MB * 1_000_000;
 
 // Constants for database caching
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2;
 const CACHE_PREFIX = "codeql-overlay-base-database";
 
 // The purpose of this ten-minute limit is to guard against the possibility

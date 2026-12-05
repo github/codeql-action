@@ -305,7 +305,7 @@ test.serial("overlay-base database cache keys remain stable", async (t) => {
     logger,
   );
   const expectedSaveKey =
-    "codeql-overlay-base-database-1-c5666c509a2d9895-javascript_python-2.23.0-abc123def456-12345-1";
+    "codeql-overlay-base-database-2-c5666c509a2d9895-javascript_python-2.23.0-abc123def456-12345-1";
   t.is(
     saveKey,
     expectedSaveKey,
@@ -318,7 +318,7 @@ test.serial("overlay-base database cache keys remain stable", async (t) => {
     codeQlVersion,
   );
   const expectedRestoreKeyPrefix =
-    "codeql-overlay-base-database-1-c5666c509a2d9895-javascript_python-2.23.0-";
+    "codeql-overlay-base-database-2-c5666c509a2d9895-javascript_python-2.23.0-";
   t.is(
     restoreKeyPrefix,
     expectedRestoreKeyPrefix,
@@ -340,13 +340,13 @@ test.serial(
     sinon.stub(apiClient, "getAutomationID").resolves("test-automation-id/");
     sinon.stub(apiClient, "listActionsCaches").resolves([
       {
-        key: "codeql-overlay-base-database-1-c5666c509a2d9895-javascript_python-2.23.0-abc123-1-1",
+        key: "codeql-overlay-base-database-2-c5666c509a2d9895-javascript_python-2.23.0-abc123-1-1",
       },
       {
-        key: "codeql-overlay-base-database-1-c5666c509a2d9895-javascript_python-2.24.1-def456-2-1",
+        key: "codeql-overlay-base-database-2-c5666c509a2d9895-javascript_python-2.24.1-def456-2-1",
       },
       {
-        key: "codeql-overlay-base-database-1-c5666c509a2d9895-javascript_python-2.23.0-ghi789-3-1",
+        key: "codeql-overlay-base-database-2-c5666c509a2d9895-javascript_python-2.23.0-ghi789-3-1",
       },
     ]);
 
@@ -382,7 +382,7 @@ test.serial(
     sinon.stub(apiClient, "getAutomationID").resolves("test-automation-id/");
     sinon.stub(apiClient, "listActionsCaches").resolves([
       {
-        key: "codeql-overlay-base-database-1-c5666c509a2d9895-python-malformed",
+        key: "codeql-overlay-base-database-2-c5666c509a2d9895-python-malformed",
       },
       { key: undefined },
     ]);
@@ -403,7 +403,7 @@ test.serial(
     sinon.stub(apiClient, "getAutomationID").resolves("test-automation-id/");
     sinon.stub(apiClient, "listActionsCaches").resolves([
       {
-        key: "codeql-overlay-base-database-1-c5666c509a2d9895-cpp-2.25.0-abc123-1-1",
+        key: "codeql-overlay-base-database-2-c5666c509a2d9895-cpp-2.25.0-abc123-1-1",
       },
     ]);
 
@@ -424,7 +424,7 @@ test.serial(
     sinon.stub(apiClient, "getAutomationID").resolves("test-automation-id/");
     sinon.stub(apiClient, "listActionsCaches").resolves([
       {
-        key: "codeql-overlay-base-database-1-c5666c509a2d9895-cpp-2.25.0-abc123-1-1",
+        key: "codeql-overlay-base-database-2-c5666c509a2d9895-cpp-2.25.0-abc123-1-1",
       },
     ]);
 
@@ -446,7 +446,7 @@ test.serial(
       .stub(apiClient, "listActionsCaches")
       .resolves([
         {
-          key: "codeql-overlay-base-database-1-c5666c509a2d9895-javascript_python-2.25.0-abc123-1-1",
+          key: "codeql-overlay-base-database-2-c5666c509a2d9895-javascript_python-2.25.0-abc123-1-1",
         },
       ]);
 
@@ -457,7 +457,7 @@ test.serial(
     t.deepEqual(result, ["2.25.0"]);
     sinon.assert.calledOnceWithExactly(
       listActionsCachesStub,
-      "codeql-overlay-base-database-1-c5666c509a2d9895-javascript_python-",
+      "codeql-overlay-base-database-2-c5666c509a2d9895-javascript_python-",
     );
   },
 );
@@ -470,14 +470,14 @@ test.serial(
     sinon.stub(apiClient, "getAutomationID").resolves("test-automation-id/");
     sinon.stub(apiClient, "listActionsCaches").resolves([
       {
-        key: "codeql-overlay-base-database-1-c5666c509a2d9895-python-2.25.0-abc123-1-1",
+        key: "codeql-overlay-base-database-2-c5666c509a2d9895-python-2.25.0-abc123-1-1",
       },
       {
         // Nightly release with semver build metadata; should be ignored.
-        key: "codeql-overlay-base-database-1-c5666c509a2d9895-python-2.26.0+202604211234-def456-2-1",
+        key: "codeql-overlay-base-database-2-c5666c509a2d9895-python-2.26.0+202604211234-def456-2-1",
       },
       {
-        key: "codeql-overlay-base-database-1-c5666c509a2d9895-python-2.24.0-ghi789-3-1",
+        key: "codeql-overlay-base-database-2-c5666c509a2d9895-python-2.24.0-ghi789-3-1",
       },
     ]);
 

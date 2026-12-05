@@ -215,26 +215,28 @@ export async function cleanupAndUploadOverlayBaseDatabaseToCache(
 }
 
 /**
- * Returns the path patterns for caching the overlay-base database, excluding
- * `log`, `temp`, and `working` directories.
+ * Returns the path patterns for caching the overlay-base database cluster,
+ * excluding the top-level `log`, `temp`, and `working` directories of the
+ * cluster and of each database in it.
  *
  * `saveCache` and `restoreCache` must use exactly the same paths, because
  * `@actions/cache` derives the cache version from them. If they differ, the
  * cache will not be restored.
  */
 export function getOverlayBaseDatabaseCachePaths(config: Config): string[] {
-  const dbLocation = path.resolve(config.dbLocation);
   return [
-    // Include everything under the database directory.
-    path.join(dbLocation, "**"),
-    // Exclude directory entries so tar only archives matched files, not directory trees.
-    `!${path.join(dbLocation, "**")}${path.sep}`,
-    // Exclude log directories at any depth.
-    `!${path.join(dbLocation, "**", "log", "**")}`,
-    // Exclude temp directories at any depth.
-    `!${path.join(dbLocation, "**", "temp", "**")}`,
-    // Exclude working directories at any depth.
-    `!${path.join(dbLocation, "**", "working", "**")}`,
+    // Include the base database OIDs file from the cluster.
+    getBaseDatabaseOidsFilePath(config),
+    // Include the top-level entries of each database in the cluster.
+    path.join(config.dbLocation, "*", "*"),
+    // Exclude the contents of the cluster's log, temp, and working directories.
+    `!${path.join(config.dbLocation, "log", "*")}`,
+    `!${path.join(config.dbLocation, "temp", "*")}`,
+    `!${path.join(config.dbLocation, "working", "*")}`,
+    // Exclude each database's log, temp, and working directories.
+    `!${path.join(config.dbLocation, "*", "log")}`,
+    `!${path.join(config.dbLocation, "*", "temp")}`,
+    `!${path.join(config.dbLocation, "*", "working")}`,
   ];
 }
 

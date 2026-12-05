@@ -218,22 +218,19 @@ testDownloadOverlayBaseDatabaseFromCache.serial(
 );
 
 test.serial(
-  "getOverlayBaseDatabaseCachePaths excludes log, temp, and working directories at any depth from cache archive",
+  "getOverlayBaseDatabaseCachePaths excludes top-level log, temp, and working directories from cache archive",
   async (t) => {
     await withTmpDir(async (tmpDir) => {
       process.env["GITHUB_WORKSPACE"] = tmpDir;
       const dbLocation = path.join(tmpDir, "db");
       const files = [
         "base-database-oids.json",
-        "codeql-database.yml",
+        "stray.txt",
         "log/cluster.log",
         "temp/tracingEnvironment/start-tracing.json",
         "working/tracer.environment",
         "java/codeql-database.yml",
         "java/db-java/default/ffe.db",
-        "java/db-java/log/deep.log",
-        "java/db-java/temp/deep.tmp",
-        "java/db-java/working/deep.lock",
         "java/src.zip",
         "java/log/java.log",
         "java/temp/cache.tmp",
@@ -282,7 +279,6 @@ test.serial(
 
       t.deepEqual(extractedFiles.sort(), [
         "base-database-oids.json",
-        "codeql-database.yml",
         "java/codeql-database.yml",
         "java/db-java/default/ffe.db",
         "java/src.zip",

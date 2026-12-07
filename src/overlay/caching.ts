@@ -194,6 +194,9 @@ export async function cleanupAndUploadOverlayBaseDatabaseToCache(
     const cacheId = await waitForResultWithTimeLimit(
       MAX_CACHE_OPERATION_MS,
       actionsCache.saveCache(
+        // @actions/cache derives the cache version from these paths. If
+        // restoreCache uses different paths, it won't find this database
+        // even if the cache key matches.
         getOverlayBaseDatabaseCachePaths(config),
         cacheSaveKey,
       ),
@@ -218,10 +221,6 @@ export async function cleanupAndUploadOverlayBaseDatabaseToCache(
  * Returns the path patterns for caching the overlay-base database cluster,
  * excluding the top-level `log`, `temp`, and `working` directories of the
  * cluster and of each database in it.
- *
- * `saveCache` and `restoreCache` must use exactly the same paths, because
- * `@actions/cache` derives the cache version from them. If they differ, the
- * cache will not be restored.
  */
 export function getOverlayBaseDatabaseCachePaths(config: Config): string[] {
   return [
@@ -319,6 +318,8 @@ export async function downloadOverlayBaseDatabaseFromCache(
       // of a hung cache service, not just slow download speed.
       MAX_CACHE_OPERATION_MS,
       actionsCache.restoreCache(
+        // These paths must match saveCache's or @actions/cache will look for
+        // a different cache version and miss the saved database.
         getOverlayBaseDatabaseCachePaths(config),
         cacheRestoreKeyPrefix,
         [cacheRestoreKeyPrefix],

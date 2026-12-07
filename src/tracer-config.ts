@@ -4,6 +4,7 @@ import * as path from "path";
 import * as core from "@actions/core";
 
 import { type CodeQL } from "./codeql";
+import type { ActionConfig } from "./config/action-config";
 import { type Config } from "./config-utils";
 import { EnvVar, type ReadOnlyEnv } from "./environment";
 import { Logger } from "./logging";
@@ -188,7 +189,7 @@ export async function deleteTracingScripts(
 /** Removes the `tracer.environment` file from the scratch directory, if one is configured. */
 export async function deleteTracerEnvironmentFile(
   logger: Logger,
-  config?: Config,
+  config?: ActionConfig<"codeQLScratchDir">,
 ): Promise<void> {
   const scratchDir =
     config === undefined

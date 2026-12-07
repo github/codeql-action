@@ -292,10 +292,7 @@ test.serial(
       .returns(path.resolve("other-scratch", "tracer.environment"));
     const rmStub = sinon.stub(fs.promises, "rm").resolves();
 
-    await deleteTracerEnvironmentFile(
-      new RecordingLogger(),
-      createTestConfig({}),
-    );
+    await deleteTracerEnvironmentFile(new RecordingLogger(), {});
 
     t.false(rmStub.called);
     t.false(getStateStub.called);

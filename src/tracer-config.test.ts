@@ -7,7 +7,7 @@ import * as sinon from "sinon";
 
 import type { CodeQL } from "./codeql";
 import * as configUtils from "./config-utils";
-import { ReadOnlyEnv, SystemEnvVar } from "./environment";
+import { EnvVar, ReadOnlyEnv } from "./environment";
 import { BuiltInLanguage } from "./languages";
 import {
   createTestConfig,
@@ -87,7 +87,7 @@ test("getCombinedTracerConfig", async (t) => {
       foo: "bar",
       CODEQL_DIST: bundlePath,
       CODEQL_PLATFORM: codeqlPlatform,
-      [SystemEnvVar.CODEQL_SCRATCH_DIR]: path.join(
+      [EnvVar.CODEQL_SCRATCH_DIR]: path.join(
         tmpDir,
         "reported",
         "..",
@@ -305,7 +305,7 @@ test.serial(
 test("getCodeQLScratchDir resolves a non-empty CODEQL_SCRATCH_DIR", (t) => {
   const relativeScratchDir = path.join("relative", "..", "cli-scratch");
   const env = getTestEnv({
-    [SystemEnvVar.CODEQL_SCRATCH_DIR]: relativeScratchDir,
+    [EnvVar.CODEQL_SCRATCH_DIR]: relativeScratchDir,
   });
   const dbLocation = path.resolve("databases");
 
@@ -317,8 +317,8 @@ test("getCodeQLScratchDir uses the cluster working directory when CODEQL_SCRATCH
   const dbLocation = path.join("relative", "databases");
   for (const env of [
     getTestEnv(),
-    getTestEnv({ [SystemEnvVar.CODEQL_SCRATCH_DIR]: "" }),
-    new ReadOnlyEnv({ [SystemEnvVar.CODEQL_SCRATCH_DIR]: " \t " }),
+    getTestEnv({ [EnvVar.CODEQL_SCRATCH_DIR]: "" }),
+    new ReadOnlyEnv({ [EnvVar.CODEQL_SCRATCH_DIR]: " \t " }),
   ]) {
     t.is(
       getCodeQLScratchDir(env, dbLocation),

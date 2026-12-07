@@ -5,7 +5,7 @@ import * as core from "@actions/core";
 
 import { type CodeQL } from "./codeql";
 import { type Config } from "./config-utils";
-import { type ReadOnlyEnv, SystemEnvVar } from "./environment";
+import { EnvVar, type ReadOnlyEnv } from "./environment";
 import { Logger } from "./logging";
 import { asyncSome, BuildMode, getErrorMessage } from "./util";
 
@@ -36,7 +36,7 @@ export function getCodeQLScratchDir(
   // which the Action would interpret to mean `CODEQL_SCRATCH_DIR` is unset, and
   // fallback to cleaning `<dbLocation>/working`, leaving the sensitive file
   // behind. We accept this mismatch because such a value is very unlikely.
-  const scratchDir = env.getOptional(SystemEnvVar.CODEQL_SCRATCH_DIR);
+  const scratchDir = env.getOptional(EnvVar.CODEQL_SCRATCH_DIR);
   if (scratchDir) {
     return path.resolve(scratchDir);
   }

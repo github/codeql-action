@@ -46,6 +46,9 @@ export enum EnvVar {
    */
   CODE_SCANNING_REF = "CODE_SCANNING_REF",
 
+  /** Scratch directory used by the CodeQL CLI, including by `codeql database init`. */
+  CODEQL_SCRATCH_DIR = "CODEQL_SCRATCH_DIR",
+
   /** Whether the CodeQL Action has invoked the Go autobuilder. */
   DID_AUTOBUILD_GOLANG = "CODEQL_ACTION_DID_AUTOBUILD_GOLANG",
 
@@ -232,9 +235,6 @@ export enum ActionsEnvVars {
 
 /** Environment variables which are not specific to CodeQL. */
 export enum SystemEnvVar {
-  /** Scratch directory used by the CodeQL CLI, including by `codeql database init`. */
-  CODEQL_SCRATCH_DIR = "CODEQL_SCRATCH_DIR",
-
   /**
    * Used by Node and related tools to indicate what kind of environment we are running in.
    */

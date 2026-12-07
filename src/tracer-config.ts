@@ -13,9 +13,22 @@ export type TracerConfig = {
   env: { [key: string]: string };
 };
 
+/**
+ * Identifies the GitHub Actions state entry that carries the CODEQL_SCRATCH_DIR value from init to
+ * init post.
+ */
 const CODEQL_SCRATCH_DIR_STATE_KEY = "codeql-scratch-dir";
+
+/**
+ * Identifies the GitHub Actions state entry that carries the database cluster location from init to
+ * init post.
+ */
 const DATABASE_LOCATION_STATE_KEY = "database-location";
 
+/**
+ * Saves the database cluster location and CodeQL scratch directory in GitHub Actions state so the
+ * init post step can locate and clean up the tracing-related files.
+ */
 export function saveStateForTracerCleanup(
   dbLocation: string,
   scratchDir: string,
@@ -142,6 +155,9 @@ export async function getCombinedTracerConfig(
   return await getTracerConfigForCluster(logger, config);
 }
 
+/**
+ * Removes the `{start,end}-tracing.{json,sh,bat,ps1}` files from the database cluster.
+ */
 export async function deleteTracingScripts(
   logger: Logger,
   dbLocation?: string,
@@ -169,6 +185,7 @@ export async function deleteTracingScripts(
   }
 }
 
+/** Removes the `tracer.environment` file from the scratch directory, if one is configured. */
 export async function deleteTracerEnvironmentFile(
   logger: Logger,
   config?: Config,

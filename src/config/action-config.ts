@@ -135,7 +135,7 @@ export interface Config {
   successfullyInitialised: boolean;
 
   /**
-   * Represents the `CODEQL_SCRATCH_DIR` environment variable that `codeql
+   * Represents the value of the `CODEQL_SCRATCH_DIR` environment variable that `codeql
    * database init` uses to write miscellaneous files, including the sensitive
    * `tracer.environment` file.
    */

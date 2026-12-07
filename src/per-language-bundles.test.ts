@@ -48,9 +48,10 @@ for (const platform of Object.values(BundlePlatform)) {
   test(`getPerLanguageBundleLanguage selects only supported languages on ${platform}`, async (t) => {
     for (const language of Object.values(BuiltInLanguage)) {
       const supported =
-        language === BuiltInLanguage.swift
+        language !== BuiltInLanguage.unified &&
+        (language === BuiltInLanguage.swift
           ? platform === BundlePlatform.Osx64
-          : platform === BundlePlatform.Linux64;
+          : platform === BundlePlatform.Linux64);
       t.is(
         await checkEligibility({ rawLanguages: [language], platform }),
         supported ? language : undefined,
@@ -149,6 +150,7 @@ test("getPerLanguageBundleLanguage skips only the release version check for the 
   for (const overrides of [
     { rawLanguages: undefined },
     { rawLanguages: ["java", "python"] },
+    { rawLanguages: ["unified"] },
     { otherLanguagePacksReason: "an example reason" },
     { compressionMethod: "gzip" as const },
     { platform: BundlePlatform.Osx64 },

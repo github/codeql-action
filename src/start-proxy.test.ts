@@ -170,6 +170,24 @@ test("getCredentials filters by language when specified", async (t) => {
   t.is(credentials[0].type, "maven_repository");
 });
 
+test("getCredentials only enables generic registry types for unified", (t) => {
+  const credentials = startProxyExports.getCredentials(
+    new RecordingLogger(),
+    undefined,
+    toEncodedJSON([
+      ...mixedCredentials,
+      gitSourceCredential,
+      dockerRegistryCredential,
+    ]),
+    BuiltInLanguage.unified,
+  );
+
+  t.deepEqual(
+    credentials.map((credential) => credential.type),
+    ["git_source", "docker_registry"],
+  );
+});
+
 test("getCredentials returns all for a language when specified", async (t) => {
   const credentials = startProxyExports.getCredentials(
     new RecordingLogger(),

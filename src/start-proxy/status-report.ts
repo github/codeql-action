@@ -131,10 +131,14 @@ export function getSafeError(error: Error): Error {
     }
   }
 
-  // Otherwise, omit the actual error message.
-  return new Error(
-    `Error from start-proxy Action omitted (${error.constructor.name}).`,
-  );
+  // Otherwise, omit the actual error message. Maintain the error type if the
+  // original error was a `ConfigurationError`.
+  const safeMessage = `Error from start-proxy Action omitted (${error.constructor.name}).`;
+
+  if (error instanceof util.ConfigurationError) {
+    return new util.ConfigurationError(safeMessage);
+  }
+  return new Error(safeMessage);
 }
 
 /**
@@ -161,7 +165,7 @@ export async function sendFailedStatusReport(
   const safeError = getSafeError(error);
   const errorStatusReportBase = await createStatusReportBase(
     ActionName.StartProxy,
-    getActionsStatus(error),
+    getActionsStatus(safeError),
     startedAt,
     {
       languages: language === undefined ? undefined : [language],

@@ -55,6 +55,28 @@ export async function getToolsInput(
   return toolsInput;
 }
 
+const TOOLS_REPOSITORY_PROPERTY = `\`${RepositoryPropertyName.TOOLS}\` repository property`;
+
+/**
+ * Advice on replacing a `tools: latest` input, by where the input was
+ * configured: how to remove the input, and how to change it to `linked`.
+ */
+const TOOLS_LATEST_ADVICE: Record<
+  InputSource,
+  { remove: string; useLinked: string }
+> = {
+  [InputSource.Workflow]: {
+    remove: "remove the `tools` input",
+    useLinked: "change the `tools` input to `linked`",
+  },
+  // A repository property value may start with '!' to take precedence over the
+  // workflow input, so ask users to replace `latest` rather than the whole value.
+  [InputSource.RepositoryProperty]: {
+    remove: `remove the ${TOOLS_REPOSITORY_PROPERTY}`,
+    useLinked: `replace \`latest\` with \`linked\` in the ${TOOLS_REPOSITORY_PROPERTY}`,
+  },
+};
+
 /**
  * Checks a `tools: latest` input, which CodeQL Action v5 and later don't
  * support. Logs a deprecation warning for earlier versions.
@@ -69,7 +91,7 @@ function checkToolsLatestInput(
   source: InputSource,
   actionVersion: string,
 ): void {
-  const advice = getToolsLatestAdvice(source);
+  const advice = TOOLS_LATEST_ADVICE[source];
   if (semver.major(actionVersion) >= 5) {
     throw new ConfigurationError(
       "`tools: latest` is not supported by CodeQL Action v5 and later. " +
@@ -85,32 +107,6 @@ function checkToolsLatestInput(
       `To use the recommended version of CodeQL, ${advice.remove}. ` +
       `To keep using the version shipped with the Action and remove this warning, ${advice.useLinked}.`,
   );
-}
-
-/**
- * Returns advice on replacing `tools: latest` where it was configured.
- *
- * @param source Where the `tools: latest` input was configured.
- * @returns How to remove the input, and how to change it to `linked`.
- */
-function getToolsLatestAdvice(source: InputSource): {
-  remove: string;
-  useLinked: string;
-} {
-  const property = `\`${RepositoryPropertyName.TOOLS}\` repository property`;
-  // A repository property value may start with '!' to take precedence over the
-  // workflow input, so ask users to replace `latest` rather than the whole value.
-  const advice: Record<InputSource, { remove: string; useLinked: string }> = {
-    [InputSource.Workflow]: {
-      remove: "remove the `tools` input",
-      useLinked: "change the `tools` input to `linked`",
-    },
-    [InputSource.RepositoryProperty]: {
-      remove: `remove the ${property}`,
-      useLinked: `replace \`latest\` with \`linked\` in the ${property}`,
-    },
-  };
-  return advice[source];
 }
 
 /**

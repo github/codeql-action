@@ -30,7 +30,7 @@ import {
   setupTests,
   withRecordingLoggerAsync,
 } from "./testing-utils";
-import { GitHubVariant, GitHubVersion, withTmpDir } from "./util";
+import { GitHubVariant, GitHubVersion, HTTPError, withTmpDir } from "./util";
 
 setupTests(test);
 
@@ -810,13 +810,17 @@ const wrapFailureTest = makeMacro({
     t: ExecutionContext<unknown>,
     setup: () => void,
     fn: (logger: Logger) => Promise<void>,
+    expectations: { isConfigurationError: boolean } = {
+      isConfigurationError: false,
+    },
   ) => {
     await withRecordingLoggerAsync(async (logger) => {
       setup();
 
-      await t.throwsAsync(fn(logger), {
+      const error = await t.throwsAsync(fn(logger), {
         instanceOf: startProxyExports.StartProxyError,
       });
+      t.is(error.isConfigurationError, expectations.isConfigurationError);
     });
   },
   title: (providedTitle) => `${providedTitle} - wraps errors on failure`,
@@ -843,6 +847,21 @@ wrapFailureTest.serial(
   },
   async (logger) => {
     await startProxyExports.downloadProxy(logger, "url", undefined);
+  },
+);
+
+wrapFailureTest.serial(
+  "downloadProxy - rate limit",
+  () => {
+    sinon
+      .stub(toolcache, "downloadTool")
+      .throws(new HTTPError("Rate limit exceeded", 429));
+  },
+  async (logger) => {
+    await startProxyExports.downloadProxy(logger, "url", undefined);
+  },
+  {
+    isConfigurationError: true,
   },
 );
 

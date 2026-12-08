@@ -159,11 +159,11 @@ export interface Action {
   /** The entry point for the Action. */
   run: ActionMain;
   /**
-   * An optional function that transforms a caught error into a message suitable for
+   * An optional function that transforms a caught error into a one suitable for
    * inclusion in a status report. This is primarily intended for the `start-proxy`
    * action to replace the thrown `Error`'s message with a safe one.
    */
-  transformTelemetryError?: (error: Error) => string;
+  transformTelemetryError?: (error: Error) => Error;
 }
 
 /** A generic entry point that sets up the basic environment for the `action` and runs it. */

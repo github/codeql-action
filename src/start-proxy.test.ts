@@ -805,35 +805,31 @@ test.serial("getDownloadUrl returns matching release asset", async (t) => {
   });
 });
 
-test.serial(
-  "getSafeErrorMessage - returns actual message for `StartProxyError`",
-  (t) => {
-    const error = new startProxyExports.StartProxyError(
+test("getSafeError - returns actual message for `StartProxyError`", (t) => {
+  const error = new startProxyExports.StartProxyError(
+    startProxyExports.StartProxyErrorType.DownloadFailed,
+  );
+  t.is(
+    startProxyExports.getSafeError(error).message,
+    startProxyExports.getStartProxyErrorMessage(error.errorType),
+  );
+});
+
+test("getSafeError - does not return message for arbitrary errors", (t) => {
+  const error = new Error(
+    startProxyExports.getStartProxyErrorMessage(
       startProxyExports.StartProxyErrorType.DownloadFailed,
-    );
-    t.is(
-      startProxyExports.getSafeErrorMessage(error),
-      startProxyExports.getStartProxyErrorMessage(error.errorType),
-    );
-  },
-);
+    ),
+  );
 
-test.serial(
-  "getSafeErrorMessage - does not return message for arbitrary errors",
-  (t) => {
-    const error = new Error(
-      startProxyExports.getStartProxyErrorMessage(
-        startProxyExports.StartProxyErrorType.DownloadFailed,
-      ),
-    );
+  const safeError = startProxyExports.getSafeError(error);
 
-    const message = startProxyExports.getSafeErrorMessage(error);
-
-    t.not(message, error.message);
-    t.assert(message.startsWith("Error from start-proxy Action omitted"));
-    t.assert(message.includes(error.name));
-  },
-);
+  t.not(safeError.message, error.message);
+  t.assert(
+    safeError.message.startsWith("Error from start-proxy Action omitted"),
+  );
+  t.assert(safeError.message.includes(error.name));
+});
 
 const wrapFailureTest = makeMacro({
   exec: async (

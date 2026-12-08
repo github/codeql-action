@@ -98,20 +98,22 @@ export class StartProxyError extends Error {
 }
 
 /**
- * Returns an error message for `error` that can safely be reported in a status report,
+ * Returns an {@link Error} for `error` that can safely be reported in a status report,
  * i.e. that does not contain sensitive information.
  *
- * @param error The error for which to get an error message.
+ * @param error The error for which to construct a safe {@link Error}.
  */
-export function getSafeErrorMessage(error: Error): string {
+export function getSafeError(error: Error): Error {
   // If the error is a `StartProxyError`, resolve the error type to the corresponding
   // error message.
   if (error instanceof StartProxyError) {
-    return getStartProxyErrorMessage(error.errorType);
+    return new Error(getStartProxyErrorMessage(error.errorType));
   }
 
   // Otherwise, omit the actual error message.
-  return `Error from start-proxy Action omitted (${error.constructor.name}).`;
+  return new Error(
+    `Error from start-proxy Action omitted (${error.constructor.name}).`,
+  );
 }
 
 /**
@@ -132,10 +134,10 @@ export async function sendFailedStatusReport(
   core.setFailed(`start-proxy action failed: ${error.message}`);
 
   // To avoid the possibility of leaking sensitive information into the telemetry,
-  // we don't include arbitrary error messages. Instead, `getSafeErrorMessage` will
+  // we don't include arbitrary error messages. Instead, `getSafeError` will
   // return a generic message that includes the type of the error, unless it can decide
   // that the message is safe to include.
-  const statusReportMessage = getSafeErrorMessage(error);
+  const safeError = getSafeError(error);
   const errorStatusReportBase = await createStatusReportBase(
     ActionName.StartProxy,
     getActionsStatus(error),
@@ -145,7 +147,7 @@ export async function sendFailedStatusReport(
     },
     await util.checkDiskUsage(logger),
     logger,
-    statusReportMessage,
+    safeError.message,
   );
   if (errorStatusReportBase !== undefined) {
     await sendStatusReport(errorStatusReportBase);

@@ -19,7 +19,7 @@ import {
   credentialToStr,
   getCredentials,
   getProxyBinaryPath,
-  getSafeErrorMessage,
+  getSafeError,
   ProxyInfo,
   sendFailedStatusReport,
   sendSuccessStatusReport,
@@ -137,7 +137,7 @@ async function run(action: ActionState<["Base", "Logger", "Env", "Actions"]>) {
 const startProxyAction: Action = {
   name: ActionName.StartProxy,
   run,
-  transformTelemetryError: getSafeErrorMessage,
+  transformTelemetryError: getSafeError,
 };
 
 export async function runWrapper() {

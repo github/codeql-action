@@ -198,7 +198,7 @@ export async function cleanupAndUploadOverlayBaseDatabaseToCache(
         // @actions/cache derives the cache version from these paths. If
         // restoreCache uses different paths, it won't find this database
         // even if the cache key matches.
-        getOverlayBaseDatabaseCachePaths(config),
+        getCachePaths(config),
         cacheSaveKey,
       ),
       () => {},
@@ -216,32 +216,6 @@ export async function cleanupAndUploadOverlayBaseDatabaseToCache(
   }
   logger.info(`Successfully uploaded overlay-base database from ${dbLocation}`);
   return true;
-}
-
-/**
- * Returns the path patterns for caching the base database OIDs file and the
- * configured language databases, excluding each database's top-level `log`,
- * `temp`, and `working` directories.
- */
-export function getOverlayBaseDatabaseCachePaths(
-  config: ActionConfig<"dbLocation" | "languages">,
-): string[] {
-  // Sort a copy of config.languages so the cache version doesn't depend on
-  // the order in which the languages were configured.
-  const sortedLanguages = [...config.languages].sort();
-  return [
-    // Include the base database OIDs file from the cluster.
-    getBaseDatabaseOidsFilePath(config),
-    ...sortedLanguages.flatMap((language) => {
-      const databasePath = getCodeQLDatabasePath(config, language);
-      return [
-        path.join(databasePath, "*"),
-        `!${path.join(databasePath, "log")}`,
-        `!${path.join(databasePath, "temp")}`,
-        `!${path.join(databasePath, "working")}`,
-      ];
-    }),
-  ];
 }
 
 export interface OverlayBaseDatabaseDownloadStats {
@@ -325,7 +299,7 @@ export async function downloadOverlayBaseDatabaseFromCache(
       actionsCache.restoreCache(
         // These paths must match saveCache's or @actions/cache will look for
         // a different cache version and miss the saved database.
-        getOverlayBaseDatabaseCachePaths(config),
+        getCachePaths(config),
         cacheRestoreKeyPrefix,
         [cacheRestoreKeyPrefix],
         {
@@ -389,6 +363,31 @@ export async function downloadOverlayBaseDatabaseFromCache(
     databaseSizeBytes: Math.round(databaseSizeBytes),
     databaseDownloadDurationMs,
   };
+}
+
+/**
+ * Returns the path patterns for caching the base database OIDs file and the
+ * configured language databases, excluding each database's top-level `log`,
+ * `temp`, and `working` directories.
+ */
+export function getCachePaths(
+  config: ActionConfig<"dbLocation" | "languages">,
+): string[] {
+  // Sort a copy of config.languages so the cache version doesn't depend on
+  // the order in which the languages were configured.
+  const sortedLanguages = [...config.languages].sort();
+  return [
+    getBaseDatabaseOidsFilePath(config),
+    ...sortedLanguages.flatMap((language) => {
+      const databasePath = getCodeQLDatabasePath(config, language);
+      return [
+        path.join(databasePath, "*"),
+        `!${path.join(databasePath, "log")}`,
+        `!${path.join(databasePath, "temp")}`,
+        `!${path.join(databasePath, "working")}`,
+      ];
+    }),
+  ];
 }
 
 /**

@@ -25,10 +25,10 @@ import { withTmpDir } from "../util";
 
 import {
   downloadOverlayBaseDatabaseFromCache,
+  getCachePaths,
   getCacheRestoreKeyPrefix,
   getCacheSaveKey,
   getCodeQlVersionsForOverlayBaseDatabases,
-  getOverlayBaseDatabaseCachePaths,
 } from "./caching";
 import { OverlayDatabaseMode } from "./overlay-database-mode";
 
@@ -119,10 +119,7 @@ const testDownloadOverlayBaseDatabaseFromCache = makeMacro({
 
       if (expectDownloadSuccess) {
         t.truthy(result);
-        t.deepEqual(
-          restoreCacheStub.firstCall.args[0],
-          getOverlayBaseDatabaseCachePaths(config),
-        );
+        t.deepEqual(restoreCacheStub.firstCall.args[0], getCachePaths(config));
       } else {
         t.is(result, undefined);
       }
@@ -218,7 +215,7 @@ testDownloadOverlayBaseDatabaseFromCache.serial(
 );
 
 test.serial(
-  "getOverlayBaseDatabaseCachePaths caches only configured databases without log, temp, and working directories",
+  "getCachePaths caches only configured databases without log, temp, and working directories",
   async (t) => {
     await withTmpDir(async (tmpDir) => {
       process.env["GITHUB_WORKSPACE"] = tmpDir;
@@ -248,7 +245,7 @@ test.serial(
         await fs.promises.writeFile(fullPath, "{}");
       }
 
-      const patterns = getOverlayBaseDatabaseCachePaths(
+      const patterns = getCachePaths(
         createTestConfig({
           dbLocation,
           languages: [BuiltInLanguage.java, BuiltInLanguage.javascript],
@@ -288,30 +285,27 @@ test.serial(
   },
 );
 
-test.serial(
-  "getOverlayBaseDatabaseCachePaths sorts languages without mutating config",
-  (t) => {
-    const dbLocation = path.join("/tmp", "db");
-    const config = createTestConfig({
+test.serial("getCachePaths sorts languages without mutating config", (t) => {
+  const dbLocation = path.join("/tmp", "db");
+  const config = createTestConfig({
+    dbLocation,
+    languages: [BuiltInLanguage.javascript, BuiltInLanguage.java],
+  });
+
+  const pathsFromUnsorted = getCachePaths(config);
+  const pathsFromSorted = getCachePaths(
+    createTestConfig({
       dbLocation,
-      languages: [BuiltInLanguage.javascript, BuiltInLanguage.java],
-    });
+      languages: [BuiltInLanguage.java, BuiltInLanguage.javascript],
+    }),
+  );
 
-    const pathsFromUnsorted = getOverlayBaseDatabaseCachePaths(config);
-    const pathsFromSorted = getOverlayBaseDatabaseCachePaths(
-      createTestConfig({
-        dbLocation,
-        languages: [BuiltInLanguage.java, BuiltInLanguage.javascript],
-      }),
-    );
-
-    t.deepEqual(pathsFromUnsorted, pathsFromSorted);
-    t.deepEqual(config.languages, [
-      BuiltInLanguage.javascript,
-      BuiltInLanguage.java,
-    ]);
-  },
-);
+  t.deepEqual(pathsFromUnsorted, pathsFromSorted);
+  t.deepEqual(config.languages, [
+    BuiltInLanguage.javascript,
+    BuiltInLanguage.java,
+  ]);
+});
 
 test.serial("overlay-base database cache keys remain stable", async (t) => {
   const logger = new RecordingLogger();

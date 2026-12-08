@@ -381,7 +381,7 @@ async function isDebugArtifactEnabled(
   }
 
   action.logger.warning(
-    "Debug mode is enabled, but the `debug_artifacts` feature is disabled: skipping debug artifact upload.",
+    "Skipping producing debug artifacts because this feature has been disabled by GitHub.",
   );
   return false;
 }

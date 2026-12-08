@@ -164,7 +164,7 @@ for (const version of ["2.27.6", "2.27.7", "2.28.0"]) {
                 {
                   type: "warning",
                   message:
-                    "Debug mode is enabled, but the `debug_artifacts` feature is disabled: skipping debug artifact upload.",
+                    "Skipping producing debug artifacts because this feature has been disabled by GitHub.",
                 },
               ],
         );
@@ -211,7 +211,7 @@ test.serial(
           {
             type: "warning",
             message:
-              "Debug mode is enabled, but the `debug_artifacts` feature is disabled: skipping debug artifact upload.",
+              "Skipping producing debug artifacts because this feature has been disabled by GitHub.",
           },
         ],
       );

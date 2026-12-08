@@ -2,7 +2,6 @@ import * as semver from "semver";
 
 import { ActionState } from "../action-common";
 import { getActionVersion } from "../actions-util";
-import * as defaults from "../defaults.json";
 import { Feature } from "../feature-flags";
 import {
   RepositoryProperties,
@@ -59,7 +58,7 @@ const TOOLS_REPOSITORY_PROPERTY = `\`${RepositoryPropertyName.TOOLS}\` repositor
 
 /**
  * Advice on replacing a `tools: latest` input, by where the input was
- * configured: how to remove the input, and how to change it to `linked`.
+ * configured: how to remove the input, and how to use `linked` instead.
  */
 const TOOLS_LATEST_ADVICE: Record<
   InputSource,
@@ -67,13 +66,13 @@ const TOOLS_LATEST_ADVICE: Record<
 > = {
   [InputSource.Workflow]: {
     remove: "remove the `tools` input",
-    useLinked: "change the `tools` input to `linked`",
+    useLinked: "use `tools: linked`, which has the same behavior as `latest`",
   },
   // A repository property value may start with '!' to take precedence over the
   // workflow input, so ask users to replace `latest` rather than the whole value.
   [InputSource.RepositoryProperty]: {
     remove: `remove the ${TOOLS_REPOSITORY_PROPERTY}`,
-    useLinked: `replace \`latest\` with \`linked\` in the ${TOOLS_REPOSITORY_PROPERTY}`,
+    useLinked: `replace \`latest\` with \`linked\`, which has the same behavior, in the ${TOOLS_REPOSITORY_PROPERTY}`,
   },
 };
 
@@ -94,18 +93,17 @@ function checkToolsLatestInput(
   const advice = TOOLS_LATEST_ADVICE[source];
   if (semver.major(actionVersion) >= 5) {
     throw new ConfigurationError(
-      "`tools: latest` is not supported by CodeQL Action v5 and later. " +
-        "Like `tools: linked`, it selected the version of CodeQL shipped with the Action. " +
+      "The `latest` value for the `tools` input is not supported by CodeQL Action v5 and later. " +
+        "This value selected the version of CodeQL shipped with the release of the Action in use, rather than tracking the newest CodeQL release. " +
         `To use the recommended version of CodeQL, ${advice.remove}. ` +
-        `To keep using the version of CodeQL shipped with the Action, ${advice.useLinked}.`,
+        `Or, to continue selecting the version of CodeQL shipped with the release of the Action in use, ${advice.useLinked}.`,
     );
   }
   logger.warning(
-    "`tools: latest` is deprecated and will be removed in CodeQL Action v5. " +
-      `Like \`tools: linked\`, it selects CodeQL version ${defaults.cliVersion}, the version shipped with this release of the Action, ` +
-      "rather than tracking the newest CodeQL release. " +
+    "The `latest` value for the `tools` input is deprecated and will be removed in CodeQL Action v5. " +
+      "This value selects the version of CodeQL shipped with the release of the Action in use, rather than tracking the newest CodeQL release. " +
       `To use the recommended version of CodeQL, ${advice.remove}. ` +
-      `To keep using the version shipped with the Action and remove this warning, ${advice.useLinked}.`,
+      `Or, to continue selecting the version of CodeQL shipped with the release of the Action in use, ${advice.useLinked}.`,
   );
 }
 

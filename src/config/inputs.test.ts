@@ -98,7 +98,11 @@ function stubWorkflowToolsInput(value: string) {
   };
 }
 
-const latestDeprecationMessage = "`tools: latest` is deprecated";
+const latestDeprecationMessage =
+  "The `latest` value for the `tools` input is deprecated";
+const workflowRemoveAdvice = "remove the `tools` input.";
+const workflowUseLinkedAdvice =
+  "use `tools: linked`, which has the same behavior as `latest`.";
 
 test("getToolsInput - warns about `latest` from the workflow input before v5", async (t) => {
   await callee(getToolsInput)
@@ -107,8 +111,8 @@ test("getToolsInput - warns about `latest` from the workflow input before v5", a
     .logs(
       t,
       latestDeprecationMessage,
-      "remove the `tools` input.",
-      "change the `tools` input to `linked`.",
+      workflowRemoveAdvice,
+      workflowUseLinkedAdvice,
     )
     .passes(t.deepEqual, { source: InputSource.Workflow, value: "latest" });
 });
@@ -123,9 +127,9 @@ test("getToolsInput - warns about `latest` from an enforced repository property 
       t,
       latestDeprecationMessage,
       "remove the `github-codeql-tools` repository property.",
-      "replace `latest` with `linked` in the `github-codeql-tools` repository property.",
+      "replace `latest` with `linked`, which has the same behavior, in the `github-codeql-tools` repository property.",
     )
-    .notLogs(t, "`tools` input")
+    .notLogs(t, workflowRemoveAdvice, workflowUseLinkedAdvice)
     .passes(t.deepEqual, {
       source: InputSource.RepositoryProperty,
       value: "latest",
@@ -140,10 +144,10 @@ test("getToolsInput - throws a configuration error for `latest` from v5", async 
     .throws(t, {
       instanceOf: ConfigurationError,
       message:
-        "`tools: latest` is not supported by CodeQL Action v5 and later. " +
-        "Like `tools: linked`, it selected the version of CodeQL shipped with the Action. " +
+        "The `latest` value for the `tools` input is not supported by CodeQL Action v5 and later. " +
+        "This value selected the version of CodeQL shipped with the release of the Action in use, rather than tracking the newest CodeQL release. " +
         "To use the recommended version of CodeQL, remove the `tools` input. " +
-        "To keep using the version of CodeQL shipped with the Action, change the `tools` input to `linked`.",
+        "Or, to continue selecting the version of CodeQL shipped with the release of the Action in use, use `tools: linked`, which has the same behavior as `latest`.",
     });
 });
 

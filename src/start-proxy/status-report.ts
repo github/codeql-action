@@ -90,10 +90,25 @@ export function getStartProxyErrorMessage(
  */
 export class StartProxyError extends Error {
   public readonly errorType: StartProxyErrorType;
+  public readonly isConfigurationError: boolean;
 
-  constructor(errorType: StartProxyErrorType) {
+  constructor(
+    errorType: StartProxyErrorType,
+    isConfigurationError: boolean = false,
+  ) {
     super();
     this.errorType = errorType;
+    this.isConfigurationError = isConfigurationError;
+  }
+}
+
+/**
+ * A {@link StartProxyError} that is treated like a {@link util.ConfigurationError}
+ * for telemetry, in that the reported `status` is not set to `failure`.
+ */
+export class StartProxyConfigurationError extends StartProxyError {
+  constructor(errorType: StartProxyErrorType) {
+    super(errorType, true);
   }
 }
 
@@ -107,7 +122,13 @@ export function getSafeError(error: Error): Error {
   // If the error is a `StartProxyError`, resolve the error type to the corresponding
   // error message.
   if (error instanceof StartProxyError) {
-    return new Error(getStartProxyErrorMessage(error.errorType));
+    const safeMessage = getStartProxyErrorMessage(error.errorType);
+
+    if (error.isConfigurationError) {
+      return new util.ConfigurationError(safeMessage);
+    } else {
+      return new Error(safeMessage);
+    }
   }
 
   // Otherwise, omit the actual error message.

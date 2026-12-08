@@ -20,8 +20,26 @@ test("getSafeError - returns actual message for `StartProxyError`", (t) => {
   const error = new statusReportExports.StartProxyError(
     statusReportExports.StartProxyErrorType.DownloadFailed,
   );
+
+  const safeError = statusReportExports.getSafeError(error);
+
+  t.false(safeError instanceof ConfigurationError);
   t.is(
-    statusReportExports.getSafeError(error).message,
+    safeError.message,
+    statusReportExports.getStartProxyErrorMessage(error.errorType),
+  );
+});
+
+test("getSafeError - returns `ConfigurationError`s when needed", (t) => {
+  const error = new statusReportExports.StartProxyConfigurationError(
+    statusReportExports.StartProxyErrorType.DownloadFailed,
+  );
+
+  const safeError = statusReportExports.getSafeError(error);
+
+  t.true(safeError instanceof ConfigurationError);
+  t.is(
+    safeError.message,
     statusReportExports.getStartProxyErrorMessage(error.errorType),
   );
 });

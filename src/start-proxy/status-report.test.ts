@@ -16,6 +16,32 @@ import * as startProxyExports from "./status-report";
 
 setupTests(test);
 
+test("getSafeError - returns actual message for `StartProxyError`", (t) => {
+  const error = new startProxyExports.StartProxyError(
+    startProxyExports.StartProxyErrorType.DownloadFailed,
+  );
+  t.is(
+    startProxyExports.getSafeError(error).message,
+    startProxyExports.getStartProxyErrorMessage(error.errorType),
+  );
+});
+
+test("getSafeError - does not return message for arbitrary errors", (t) => {
+  const error = new Error(
+    startProxyExports.getStartProxyErrorMessage(
+      startProxyExports.StartProxyErrorType.DownloadFailed,
+    ),
+  );
+
+  const safeError = startProxyExports.getSafeError(error);
+
+  t.not(safeError.message, error.message);
+  t.assert(
+    safeError.message.startsWith("Error from start-proxy Action omitted"),
+  );
+  t.assert(safeError.message.includes(error.name));
+});
+
 test.serial("sendSuccessStatusReport", async (t) => {
   const logger = new RecordingLogger();
   const now = new Date();

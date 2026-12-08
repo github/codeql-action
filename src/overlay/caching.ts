@@ -8,6 +8,7 @@ import { getWorkflowRunAttempt, getWorkflowRunID } from "../actions-util";
 import { getAutomationID, listActionsCaches } from "../api-client";
 import { createCacheKeyHash } from "../caching-utils";
 import { type CodeQL } from "../codeql";
+import { type ActionConfig } from "../config/action-config";
 import { type Config } from "../config-utils";
 import { getCommitOid } from "../git-utils";
 import { type Language, parseBuiltInLanguage } from "../languages";
@@ -222,7 +223,9 @@ export async function cleanupAndUploadOverlayBaseDatabaseToCache(
  * excluding the top-level `log`, `temp`, and `working` directories of the
  * cluster and of each database in it.
  */
-export function getOverlayBaseDatabaseCachePaths(config: Config): string[] {
+export function getOverlayBaseDatabaseCachePaths(
+  config: ActionConfig<"dbLocation">,
+): string[] {
   return [
     // Include the base database OIDs file from the cluster.
     getBaseDatabaseOidsFilePath(config),

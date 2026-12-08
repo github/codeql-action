@@ -696,23 +696,26 @@ export async function runFinalize(
   }
   await fs.promises.mkdir(outputDir, { recursive: true });
 
-  const timings = await finalizeDatabaseCreation(
-    codeql,
-    features,
-    config,
-    threadsFlag,
-    memoryFlag,
-    logger,
-  );
+  let timings: DatabaseCreationTimings;
+  try {
+    timings = await finalizeDatabaseCreation(
+      codeql,
+      features,
+      config,
+      threadsFlag,
+      memoryFlag,
+      logger,
+    );
 
-  // If we didn't already end tracing in the autobuild Action, end it now.
-  if (process.env[EnvVar.AUTOBUILD_DID_COMPLETE_SUCCESSFULLY] !== "true") {
-    await endTracingForCluster(codeql, config, logger);
+    // If we didn't already end tracing in the autobuild Action, end it now.
+    if (process.env[EnvVar.AUTOBUILD_DID_COMPLETE_SUCCESSFULLY] !== "true") {
+      await endTracingForCluster(codeql, config, logger);
+    }
+  } finally {
+    // These files can contain secrets and are no longer needed after finalization.
+    await deleteTracingScripts(logger, config.dbLocation);
+    await deleteTracerEnvironmentFile(logger, config);
   }
-
-  // These files can contain secrets and are no longer needed after finalization.
-  await deleteTracingScripts(logger, config.dbLocation);
-  await deleteTracerEnvironmentFile(logger, config);
   return timings;
 }
 

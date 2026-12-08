@@ -1,0 +1,137 @@
+# Warning: This file is generated automatically, and should not be modified.
+# Instead, please modify the template in the pr-checks directory and run:
+#     pr-checks/sync.sh
+# to regenerate this file.
+
+name: PR Check - Overlay-base database cache paths
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  GO111MODULE: auto
+on:
+  push:
+    branches:
+      - main
+      - releases/v*
+  pull_request: {}
+  merge_group:
+    types:
+      - checks_requested
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+    inputs:
+      go-version:
+        type: string
+        description: The version of Go to install
+        required: false
+        default: ">=1.21.0"
+  workflow_call:
+    inputs:
+      go-version:
+        type: string
+        description: The version of Go to install
+        required: false
+        default: ">=1.21.0"
+defaults:
+  run:
+    shell: bash
+concurrency:
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || false }}
+  group: overlay-cache-paths-${{github.ref}}-${{inputs.go-version}}
+jobs:
+  overlay-cache-paths:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-26.04
+            version: linked
+          - os: ubuntu-26.04
+            version: nightly-latest
+    name: Overlay-base database cache paths
+    if: github.triggering_actor != 'dependabot[bot]'
+    permissions:
+      contents: read
+      security-events: read
+    timeout-minutes: 45
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ inputs.go-version || '>=1.21.0' }}
+          cache: false
+      - name: Install Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 20.x
+          cache: npm
+      - name: Install newer npm
+        run: npm install -g npm@11.19.1
+      - name: Install dependencies
+        run: npm ci
+      - name: Prepare test
+        id: prepare-test
+        uses: ./.github/actions/prepare-test
+        with:
+          version: ${{ matrix.version }}
+          use-all-platform-bundle: "false"
+          setup-kotlin: "true"
+      - uses: ./../action/init
+        id: init
+        with:
+          languages: go,javascript,python
+          tools: ${{ steps.prepare-test.outputs.tools-url }}
+        env:
+          CODEQL_OVERLAY_DATABASE_MODE: overlay-base
+      - name: Trace Go build
+        run: go build main.go
+      - uses: ./../action/analyze
+        with:
+          upload-database: false
+      - name: Clean and verify overlay-base databases
+        env:
+          CODEQL_PATH: ${{ steps.init.outputs.codeql-path }}
+        run: |
+          for language in go javascript python; do
+            database="$RUNNER_TEMP/codeql_databases/$language"
+            "$CODEQL_PATH" resolve database "$database" --format=json | jq -e '.overlayBaseSpecifier != null'
+            "$CODEQL_PATH" database cleanup "$database" --cache-cleanup=overlay
+          done
+      - name: Check cache archive contents
+        env:
+          CODEQL_PATH: ${{ steps.init.outputs.codeql-path }}
+        run: |
+          db="$RUNNER_TEMP/codeql_databases"
+          restore_root="$RUNNER_TEMP/overlay-cache-restore"
+          restored_db="$restore_root/workspace/codeql_databases"
+
+          # Confirm tracing artifacts exist in the original cluster before archiving.
+          test -s "$db/temp/tracingEnvironment/start-tracing.json"
+          test -s "$db/temp/tracingEnvironment/end-tracing.json"
+          tracer_env=$(find "$db" -name tracer.environment -size +0c -print -quit)
+          test -n "$tracer_env"
+
+          # Archive and extract selected database paths to verify excluded files are absent.
+          cd ../action
+          npx tsx ./pr-checks/archive-then-extract.ts "$db" "$restore_root" go javascript python
+
+          # Confirm expected overlay-base files and valid databases were restored.
+          test -s "$restored_db/base-database-oids.json"
+          for language in go javascript python; do
+            test -s "$restored_db/$language/codeql-database.yml"
+            test -d "$restored_db/$language/db-$language"
+            "$CODEQL_PATH" resolve database "$restored_db/$language" --format=json | jq -e '.overlayBaseSpecifier != null'
+          done
+
+          # Confirm tracing files and excluded directories were not cached.
+          unexpected=$(find "$restored_db" \( -name tracer.environment -o -name log -o -name temp -o -name working \))
+          if [[ -n "$unexpected" ]]; then
+            echo "::error::Unexpected paths in restored cache archive: $unexpected"
+            exit 1
+          fi
+          test ! -e "$restored_db/diagnostic"
+    env:
+      CODEQL_ACTION_TEST_MODE: true

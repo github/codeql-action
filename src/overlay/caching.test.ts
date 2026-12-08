@@ -218,7 +218,7 @@ testDownloadOverlayBaseDatabaseFromCache.serial(
 );
 
 test.serial(
-  "getOverlayBaseDatabaseCachePaths excludes top-level log, temp, and working directories from cache archive",
+  "getOverlayBaseDatabaseCachePaths caches only configured databases without log, temp, and working directories",
   async (t) => {
     await withTmpDir(async (tmpDir) => {
       process.env["GITHUB_WORKSPACE"] = tmpDir;
@@ -226,6 +226,8 @@ test.serial(
       const files = [
         "base-database-oids.json",
         "stray.txt",
+        "unrelated/data.txt",
+        "python/codeql-database.yml",
         "log/cluster.log",
         "temp/tracingEnvironment/start-tracing.json",
         "working/tracer.environment",
@@ -235,6 +237,10 @@ test.serial(
         "java/log/java.log",
         "java/temp/cache.tmp",
         "java/working/lock",
+        "javascript/codeql-database.yml",
+        "javascript/log/javascript.log",
+        "javascript/temp/cache.tmp",
+        "javascript/working/lock",
       ];
       for (const file of files) {
         const fullPath = path.join(dbLocation, file);
@@ -243,7 +249,10 @@ test.serial(
       }
 
       const patterns = getOverlayBaseDatabaseCachePaths(
-        createTestConfig({ dbLocation }),
+        createTestConfig({
+          dbLocation,
+          languages: [BuiltInLanguage.java, BuiltInLanguage.javascript],
+        }),
       );
       const resolvedPaths = await cacheUtils.resolvePaths(patterns);
       const archiveFolder = path.join(tmpDir, "archive");
@@ -271,9 +280,36 @@ test.serial(
           "java/db-java/default",
           "java/db-java/default/ffe.db",
           "java/src.zip",
+          "javascript",
+          "javascript/codeql-database.yml",
         ],
       );
     });
+  },
+);
+
+test.serial(
+  "getOverlayBaseDatabaseCachePaths sorts languages without mutating config",
+  (t) => {
+    const dbLocation = path.join("/tmp", "db");
+    const config = createTestConfig({
+      dbLocation,
+      languages: [BuiltInLanguage.javascript, BuiltInLanguage.java],
+    });
+
+    const pathsFromUnsorted = getOverlayBaseDatabaseCachePaths(config);
+    const pathsFromSorted = getOverlayBaseDatabaseCachePaths(
+      createTestConfig({
+        dbLocation,
+        languages: [BuiltInLanguage.java, BuiltInLanguage.javascript],
+      }),
+    );
+
+    t.deepEqual(pathsFromUnsorted, pathsFromSorted);
+    t.deepEqual(config.languages, [
+      BuiltInLanguage.javascript,
+      BuiltInLanguage.java,
+    ]);
   },
 );
 

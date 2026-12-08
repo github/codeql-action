@@ -219,26 +219,28 @@ export async function cleanupAndUploadOverlayBaseDatabaseToCache(
 }
 
 /**
- * Returns the path patterns for caching the overlay-base database cluster,
- * excluding the top-level `log`, `temp`, and `working` directories of the
- * cluster and of each database in it.
+ * Returns the path patterns for caching the base database OIDs file and the
+ * configured language databases, excluding each database's top-level `log`,
+ * `temp`, and `working` directories.
  */
 export function getOverlayBaseDatabaseCachePaths(
-  config: ActionConfig<"dbLocation">,
+  config: ActionConfig<"dbLocation" | "languages">,
 ): string[] {
+  // Sort a copy of config.languages so the cache version doesn't depend on
+  // the order in which the languages were configured.
+  const sortedLanguages = [...config.languages].sort();
   return [
     // Include the base database OIDs file from the cluster.
     getBaseDatabaseOidsFilePath(config),
-    // Include the top-level entries of each database in the cluster.
-    path.join(config.dbLocation, "*", "*"),
-    // Exclude the contents of the cluster's log, temp, and working directories.
-    `!${path.join(config.dbLocation, "log", "*")}`,
-    `!${path.join(config.dbLocation, "temp", "*")}`,
-    `!${path.join(config.dbLocation, "working", "*")}`,
-    // Exclude each database's log, temp, and working directories.
-    `!${path.join(config.dbLocation, "*", "log")}`,
-    `!${path.join(config.dbLocation, "*", "temp")}`,
-    `!${path.join(config.dbLocation, "*", "working")}`,
+    ...sortedLanguages.flatMap((language) => {
+      const databasePath = getCodeQLDatabasePath(config, language);
+      return [
+        path.join(databasePath, "*"),
+        `!${path.join(databasePath, "log")}`,
+        `!${path.join(databasePath, "temp")}`,
+        `!${path.join(databasePath, "working")}`,
+      ];
+    }),
   ];
 }
 

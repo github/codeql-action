@@ -155,6 +155,8 @@ export async function deleteTracingScripts(
   if (!location) {
     return;
   }
+
+  // Ensure that this remains synchronised with the files written by `writeEnvironmentSettingScripts` in the CLI.
   for (const phase of ["start", "end"]) {
     for (const extension of ["json", "sh", "bat", "ps1"]) {
       const filePath = path.join(

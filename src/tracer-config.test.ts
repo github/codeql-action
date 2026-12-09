@@ -317,23 +317,22 @@ test.serial(
 );
 
 test.serial(
-  "deleteTracerEnvironmentFile cleans the cluster working directory when config has no scratch directory",
+  "deleteTracerEnvironmentFile uses the saved scratch directory alongside the configured database location",
   async (t) => {
-    const getStateStub = sinon
+    const scratchDir = path.resolve("saved-scratch");
+    sinon
       .stub(core, "getState")
-      .returns(path.resolve("other-scratch", "tracer.environment"));
+      .withArgs(CODEQL_SCRATCH_DIR_STATE_KEY)
+      .returns(scratchDir);
     const rmStub = sinon.stub(fs.promises, "rm").resolves();
 
     const dbLocation = path.resolve("databases");
     await deleteTracerEnvironmentFile(new RecordingLogger(), { dbLocation });
 
-    t.true(
-      rmStub.calledOnceWithExactly(
-        path.join(dbLocation, "working", "tracer.environment"),
-        { force: true },
-      ),
-    );
-    t.false(getStateStub.called);
+    t.deepEqual(rmStub.args, [
+      [path.join(scratchDir, "tracer.environment"), { force: true }],
+      [path.join(dbLocation, "working", "tracer.environment"), { force: true }],
+    ]);
   },
 );
 

@@ -177,13 +177,9 @@ export async function deleteTracerEnvironmentFile(
   config?: ActionConfig<"codeQLScratchDir" | "dbLocation">,
 ): Promise<void> {
   const scratchDir =
-    config === undefined
-      ? core.getState(CODEQL_SCRATCH_DIR_STATE_KEY)
-      : config.codeQLScratchDir;
+    config?.codeQLScratchDir ?? core.getState(CODEQL_SCRATCH_DIR_STATE_KEY);
   const dbLocation =
-    config === undefined
-      ? core.getState(DATABASE_LOCATION_STATE_KEY)
-      : config.dbLocation;
+    config?.dbLocation ?? core.getState(DATABASE_LOCATION_STATE_KEY);
   const filePaths = new Set<string>();
   if (scratchDir) {
     filePaths.add(path.resolve(scratchDir, "tracer.environment"));

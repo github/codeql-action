@@ -180,18 +180,27 @@ export async function deleteTracerEnvironmentFile(
     config?.codeQLScratchDir ?? core.getState(CODEQL_SCRATCH_DIR_STATE_KEY);
   const dbLocation =
     config?.dbLocation ?? core.getState(DATABASE_LOCATION_STATE_KEY);
-  const filePaths = new Set<string>();
-  if (scratchDir) {
-    filePaths.add(path.resolve(scratchDir, "tracer.environment"));
-  }
-  if (dbLocation) {
-    filePaths.add(path.resolve(dbLocation, "working", "tracer.environment"));
-  }
-  for (const filePath of filePaths) {
+  const scratchFile =
+    scratchDir && path.resolve(scratchDir, "tracer.environment");
+  if (scratchFile) {
     try {
-      await fs.promises.rm(filePath, { force: true });
+      await fs.promises.rm(scratchFile, { force: true });
     } catch (error) {
-      logger.warning(`Failed to remove ${filePath}: ${getErrorMessage(error)}`);
+      logger.warning(
+        `Failed to remove ${scratchFile}: ${getErrorMessage(error)}`,
+      );
+    }
+  }
+
+  const workingFile =
+    dbLocation && path.resolve(dbLocation, "working", "tracer.environment");
+  if (workingFile && workingFile !== scratchFile) {
+    try {
+      await fs.promises.rm(workingFile, { force: true });
+    } catch (error) {
+      logger.warning(
+        `Failed to remove ${workingFile}: ${getErrorMessage(error)}`,
+      );
     }
   }
 }

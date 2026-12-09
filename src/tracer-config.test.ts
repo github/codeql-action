@@ -7,12 +7,10 @@ import * as sinon from "sinon";
 
 import type { CodeQL } from "./codeql";
 import * as configUtils from "./config-utils";
-import { EnvVar, ReadOnlyEnv } from "./environment";
 import { BuiltInLanguage } from "./languages";
 import {
   createTestConfig,
   getCodeQLForTesting,
-  getTestEnv,
   makeVersionInfo,
   RecordingLogger,
   setupTests,
@@ -22,7 +20,7 @@ import {
   deleteTracerEnvironmentFile,
   deleteTracingScripts,
   getCombinedTracerConfig,
-  getCodeQLScratchDir,
+  saveStateForTracerCleanup,
 } from "./tracer-config";
 import * as util from "./util";
 
@@ -87,12 +85,6 @@ test("getCombinedTracerConfig", async (t) => {
       foo: "bar",
       CODEQL_DIST: bundlePath,
       CODEQL_PLATFORM: codeqlPlatform,
-      [EnvVar.CODEQL_SCRATCH_DIR]: path.join(
-        tmpDir,
-        "reported",
-        "..",
-        "cli-scratch",
-      ),
     };
 
     const tracingEnvironmentDir = path.join(
@@ -115,15 +107,38 @@ test("getCombinedTracerConfig", async (t) => {
     t.notDeepEqual(result, undefined);
 
     t.false(Object.prototype.hasOwnProperty.call(result?.env, "CODEQL_RUNNER"));
-    if (result === undefined) {
-      return;
-    }
-    t.is(
-      getCodeQLScratchDir(new ReadOnlyEnv(result.env), config.dbLocation),
-      path.resolve(startTracingEnv.CODEQL_SCRATCH_DIR),
-    );
   });
 });
+
+test.serial(
+  "saveStateForTracerCleanup saves only the database location when scratch directory is unavailable",
+  (t) => {
+    const saveStateStub = sinon.stub(core, "saveState");
+    const dbLocation = path.resolve("databases");
+
+    saveStateForTracerCleanup(dbLocation);
+
+    t.deepEqual(saveStateStub.args, [
+      [DATABASE_LOCATION_STATE_KEY, dbLocation],
+    ]);
+  },
+);
+
+test.serial(
+  "saveStateForTracerCleanup saves a configured scratch directory",
+  (t) => {
+    const saveStateStub = sinon.stub(core, "saveState");
+    const dbLocation = path.resolve("databases");
+    const scratchDir = path.resolve("scratch");
+
+    saveStateForTracerCleanup(dbLocation, scratchDir);
+
+    t.deepEqual(saveStateStub.args, [
+      [DATABASE_LOCATION_STATE_KEY, dbLocation],
+      [CODEQL_SCRATCH_DIR_STATE_KEY, scratchDir],
+    ]);
+  },
+);
 
 test.serial(
   "deleteTracingScripts removes only the start and end tracing variants",
@@ -214,112 +229,167 @@ test.serial(
 );
 
 test.serial(
-  "deleteTracerEnvironmentFile tolerates a missing file",
+  "deleteTracerEnvironmentFile tolerates missing files without warning",
   async (t) => {
     await util.withTmpDir(async (tmpDir) => {
-      await t.notThrowsAsync(
-        deleteTracerEnvironmentFile(
-          new RecordingLogger(),
-          createTestConfig({
-            codeQLScratchDir: tmpDir,
-          }),
-        ),
-      );
+      const logger = new RecordingLogger();
+      await deleteTracerEnvironmentFile(logger, {
+        dbLocation: tmpDir,
+        codeQLScratchDir: tmpDir,
+      });
+      t.false(logger.messages.some((message) => message.type === "warning"));
     });
   },
 );
 
 test.serial(
-  "deleteTracerEnvironmentFile warns without throwing when deletion fails",
+  "deleteTracerEnvironmentFile warns and continues when scratch directory deletion fails",
   async (t) => {
     const scratchDir = path.resolve("scratch");
-    sinon.stub(fs.promises, "rm").rejects(new Error("access denied"));
+    const dbLocation = path.resolve("databases");
+    const rmStub = sinon.stub(fs.promises, "rm").resolves();
+    rmStub
+      .withArgs(path.join(scratchDir, "tracer.environment"))
+      .rejects(new Error("access denied"));
     const logger = new RecordingLogger();
 
     await t.notThrowsAsync(
-      deleteTracerEnvironmentFile(
-        logger,
-        createTestConfig({ codeQLScratchDir: scratchDir }),
-      ),
+      deleteTracerEnvironmentFile(logger, {
+        dbLocation,
+        codeQLScratchDir: scratchDir,
+      }),
     );
 
     t.deepEqual(
       logger.messages.map((message) => message.type),
       ["warning"],
     );
+    t.true(
+      rmStub.calledWithExactly(
+        path.join(dbLocation, "working", "tracer.environment"),
+        { force: true },
+      ),
+    );
   },
 );
 
 test.serial(
-  "deleteTracerEnvironmentFile uses the saved scratch directory when no config is supplied",
+  "deleteTracerEnvironmentFile uses both saved directories when no config is supplied",
   async (t) => {
     const filePath = path.resolve("scratch", "tracer.environment");
-    sinon
-      .stub(core, "getState")
+    const dbLocation = path.resolve("databases");
+    const getStateStub = sinon.stub(core, "getState").returns("");
+    getStateStub
       .withArgs(CODEQL_SCRATCH_DIR_STATE_KEY)
       .returns(path.dirname(filePath));
+    getStateStub.withArgs(DATABASE_LOCATION_STATE_KEY).returns(dbLocation);
     const rmStub = sinon.stub(fs.promises, "rm").resolves();
 
     await deleteTracerEnvironmentFile(new RecordingLogger());
 
-    t.true(rmStub.calledOnceWithExactly(filePath, { force: true }));
+    t.deepEqual(rmStub.args, [
+      [filePath, { force: true }],
+      [path.join(dbLocation, "working", "tracer.environment"), { force: true }],
+    ]);
   },
 );
 
 test.serial(
-  "deleteTracerEnvironmentFile derives the path from the config scratch directory without reading state",
+  "deleteTracerEnvironmentFile derives both paths from config without reading state",
   async (t) => {
     const filePath = path.resolve("scratch", "tracer.environment");
+    const dbLocation = path.resolve("databases");
     process.env.CODEQL_SCRATCH_DIR = path.resolve("other-scratch");
     const getStateStub = sinon.stub(core, "getState");
     const rmStub = sinon.stub(fs.promises, "rm").resolves();
 
-    await deleteTracerEnvironmentFile(
-      new RecordingLogger(),
-      createTestConfig({ codeQLScratchDir: path.dirname(filePath) }),
-    );
+    await deleteTracerEnvironmentFile(new RecordingLogger(), {
+      dbLocation,
+      codeQLScratchDir: path.dirname(filePath),
+    });
 
-    t.true(rmStub.calledOnceWithExactly(filePath, { force: true }));
+    t.deepEqual(rmStub.args, [
+      [filePath, { force: true }],
+      [path.join(dbLocation, "working", "tracer.environment"), { force: true }],
+    ]);
     t.false(getStateStub.called);
   },
 );
 
 test.serial(
-  "deleteTracerEnvironmentFile does nothing when config has no scratch directory",
+  "deleteTracerEnvironmentFile cleans the cluster working directory when config has no scratch directory",
   async (t) => {
     const getStateStub = sinon
       .stub(core, "getState")
       .returns(path.resolve("other-scratch", "tracer.environment"));
     const rmStub = sinon.stub(fs.promises, "rm").resolves();
 
-    await deleteTracerEnvironmentFile(new RecordingLogger(), {});
+    const dbLocation = path.resolve("databases");
+    await deleteTracerEnvironmentFile(new RecordingLogger(), { dbLocation });
 
-    t.false(rmStub.called);
+    t.true(
+      rmStub.calledOnceWithExactly(
+        path.join(dbLocation, "working", "tracer.environment"),
+        { force: true },
+      ),
+    );
     t.false(getStateStub.called);
   },
 );
 
-test("getCodeQLScratchDir resolves a non-empty CODEQL_SCRATCH_DIR", (t) => {
-  const relativeScratchDir = path.join("relative", "..", "cli-scratch");
-  const env = getTestEnv({
-    [EnvVar.CODEQL_SCRATCH_DIR]: relativeScratchDir,
-  });
-  const dbLocation = path.resolve("databases");
+test.serial(
+  "deleteTracerEnvironmentFile removes a shared scratch and working path only once",
+  async (t) => {
+    const dbLocation = path.resolve("databases");
+    const scratchDir = path.join(dbLocation, "working");
+    const rmStub = sinon.stub(fs.promises, "rm").resolves();
 
-  t.is(getCodeQLScratchDir(env, dbLocation), path.resolve(relativeScratchDir));
-  t.not(getCodeQLScratchDir(env, dbLocation), path.join(dbLocation, "working"));
-});
+    await deleteTracerEnvironmentFile(new RecordingLogger(), {
+      dbLocation,
+      codeQLScratchDir: scratchDir,
+    });
 
-test("getCodeQLScratchDir uses the cluster working directory when CODEQL_SCRATCH_DIR is missing or blank", (t) => {
-  const dbLocation = path.join("relative", "databases");
-  for (const env of [
-    getTestEnv(),
-    getTestEnv({ [EnvVar.CODEQL_SCRATCH_DIR]: "" }),
-    new ReadOnlyEnv({ [EnvVar.CODEQL_SCRATCH_DIR]: " \t " }),
-  ]) {
-    t.is(
-      getCodeQLScratchDir(env, dbLocation),
-      path.resolve(dbLocation, "working"),
+    t.true(
+      rmStub.calledOnceWithExactly(
+        path.join(scratchDir, "tracer.environment"),
+        { force: true },
+      ),
     );
-  }
-});
+  },
+);
+
+test.serial(
+  "deleteTracerEnvironmentFile does nothing without saved locations",
+  async (t) => {
+    sinon.stub(core, "getState").returns("");
+    const rmStub = sinon.stub(fs.promises, "rm").resolves();
+
+    await deleteTracerEnvironmentFile(new RecordingLogger());
+
+    t.false(rmStub.called);
+  },
+);
+
+test.serial(
+  "deleteTracerEnvironmentFile removes both files without deleting their directories",
+  async (t) => {
+    await util.withTmpDir(async (tmpDir) => {
+      const scratchDir = path.join(tmpDir, "scratch");
+      const dbLocation = path.join(tmpDir, "databases");
+      const workingDir = path.join(dbLocation, "working");
+      for (const dir of [scratchDir, workingDir]) {
+        await fs.promises.mkdir(dir, { recursive: true });
+        await fs.promises.writeFile(path.join(dir, "tracer.environment"), "");
+      }
+
+      await deleteTracerEnvironmentFile(new RecordingLogger(), {
+        dbLocation,
+        codeQLScratchDir: scratchDir,
+      });
+
+      for (const dir of [scratchDir, workingDir]) {
+        t.deepEqual(await fs.promises.readdir(dir), []);
+      }
+    });
+  },
+);

@@ -86,7 +86,6 @@ import { ToolsDownloadStatusReport } from "./tools-download";
 import { ToolsFeature } from "./tools-features";
 import {
   getCombinedTracerConfig,
-  getCodeQLScratchDir,
   saveStateForTracerCleanup,
   shouldEnableIndirectTracing,
 } from "./tracer-config";
@@ -717,10 +716,10 @@ async function run(
     // implementation of the CLI, we predict where those files will be created
     // and track them so they can be deleted later.
     if (await shouldEnableIndirectTracing(codeql, config)) {
-      config.codeQLScratchDir = getCodeQLScratchDir(
-        actionState.env,
-        config.dbLocation,
-      );
+      const scratchDir = actionState.env.getOptional(EnvVar.CODEQL_SCRATCH_DIR);
+      config.codeQLScratchDir = scratchDir
+        ? path.resolve(scratchDir)
+        : undefined;
       saveStateForTracerCleanup(config.dbLocation, config.codeQLScratchDir);
     }
 
@@ -766,12 +765,13 @@ async function run(
     if (tracerConfig !== undefined) {
       // Update the cleanup paths using the tracer configuration; the earlier
       // prediction covers failures before this configuration is available.
-      const actualCodeQLScratchDirPath = getCodeQLScratchDir(
-        new ReadOnlyEnv(tracerConfig.env),
-        config.dbLocation,
-      );
-      config.codeQLScratchDir = actualCodeQLScratchDirPath;
-      saveStateForTracerCleanup(config.dbLocation, actualCodeQLScratchDirPath);
+      const actualCodeQLScratchDir = new ReadOnlyEnv(
+        tracerConfig.env,
+      ).getOptional(EnvVar.CODEQL_SCRATCH_DIR);
+      if (actualCodeQLScratchDir) {
+        config.codeQLScratchDir = path.resolve(actualCodeQLScratchDir);
+        saveStateForTracerCleanup(config.dbLocation, config.codeQLScratchDir);
+      }
       for (const [key, value] of Object.entries(tracerConfig.env)) {
         actionState.env.export(key, value);
       }

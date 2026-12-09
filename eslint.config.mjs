@@ -213,6 +213,9 @@ export default [
       // The scripts in `pr-checks` are expected to output to the console.
       "no-console": "off",
 
+      // The scripts in `pr-checks` are permitted to export variables using `core.exportVariable`.
+      "no-restricted-syntax": "off",
+
       "import/no-extraneous-dependencies": [
         "error",
         { packageDir: [__dirname, path.resolve(__dirname, "pr-checks")] },

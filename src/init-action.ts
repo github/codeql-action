@@ -716,11 +716,7 @@ async function run(
     // implementation of the CLI, we predict where those files will be created
     // and track them so they can be deleted later.
     if (await shouldEnableIndirectTracing(codeql, config)) {
-      const scratchDir = actionState.env.getOptional(EnvVar.CODEQL_SCRATCH_DIR);
-      config.codeQLScratchDir = scratchDir
-        ? path.resolve(scratchDir)
-        : undefined;
-      saveStateForTracerCleanup(config.dbLocation, config.codeQLScratchDir);
+      saveStateForTracerCleanup(actionState.env, config);
     }
 
     await runDatabaseInitCluster(
@@ -765,13 +761,7 @@ async function run(
     if (tracerConfig !== undefined) {
       // Update the cleanup paths using the tracer configuration; the earlier
       // prediction covers failures before this configuration is available.
-      const actualCodeQLScratchDir = new ReadOnlyEnv(
-        tracerConfig.env,
-      ).getOptional(EnvVar.CODEQL_SCRATCH_DIR);
-      if (actualCodeQLScratchDir) {
-        config.codeQLScratchDir = path.resolve(actualCodeQLScratchDir);
-        saveStateForTracerCleanup(config.dbLocation, config.codeQLScratchDir);
-      }
+      saveStateForTracerCleanup(new ReadOnlyEnv(tracerConfig.env), config);
       for (const [key, value] of Object.entries(tracerConfig.env)) {
         actionState.env.export(key, value);
       }

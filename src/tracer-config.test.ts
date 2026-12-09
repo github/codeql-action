@@ -7,6 +7,7 @@ import * as sinon from "sinon";
 
 import type { CodeQL } from "./codeql";
 import * as configUtils from "./config-utils";
+import { EnvVar, ReadOnlyEnv } from "./environment";
 import { BuiltInLanguage } from "./languages";
 import {
   createTestConfig,
@@ -111,32 +112,46 @@ test("getCombinedTracerConfig", async (t) => {
 });
 
 test.serial(
-  "saveStateForTracerCleanup saves only the database location when scratch directory is unavailable",
+  "saveStateForTracerCleanup saves the database location even without a scratch directory",
   (t) => {
     const saveStateStub = sinon.stub(core, "saveState");
     const dbLocation = path.resolve("databases");
 
-    saveStateForTracerCleanup(dbLocation);
+    saveStateForTracerCleanup(
+      new ReadOnlyEnv({}),
+      createTestConfig({ dbLocation }),
+    );
 
     t.deepEqual(saveStateStub.args, [
       [DATABASE_LOCATION_STATE_KEY, dbLocation],
+      [CODEQL_SCRATCH_DIR_STATE_KEY, undefined],
     ]);
   },
 );
 
 test.serial(
-  "saveStateForTracerCleanup saves a configured scratch directory",
+  "saveStateForTracerCleanup preserves the predicted path until the CLI reports a nonblank replacement",
   (t) => {
     const saveStateStub = sinon.stub(core, "saveState");
     const dbLocation = path.resolve("databases");
-    const scratchDir = path.resolve("scratch");
-
-    saveStateForTracerCleanup(dbLocation, scratchDir);
-
-    t.deepEqual(saveStateStub.args, [
-      [DATABASE_LOCATION_STATE_KEY, dbLocation],
-      [CODEQL_SCRATCH_DIR_STATE_KEY, scratchDir],
-    ]);
+    const config = createTestConfig({ dbLocation });
+    for (const [reported, expected] of [
+      ["scratch", "scratch"],
+      [undefined, "scratch"],
+      ["   ", "scratch"],
+      ["cli-scratch", "cli-scratch"],
+    ] as const) {
+      saveStateStub.resetHistory();
+      saveStateForTracerCleanup(
+        new ReadOnlyEnv({ [EnvVar.CODEQL_SCRATCH_DIR]: reported }),
+        config,
+      );
+      t.is(config.codeQLScratchDir, path.resolve(expected));
+      t.deepEqual(saveStateStub.args, [
+        [DATABASE_LOCATION_STATE_KEY, dbLocation],
+        [CODEQL_SCRATCH_DIR_STATE_KEY, path.resolve(expected)],
+      ]);
+    }
   },
 );
 

@@ -6,6 +6,7 @@ import * as core from "@actions/core";
 import { type CodeQL } from "./codeql";
 import type { ActionConfig } from "./config/action-config";
 import { type Config } from "./config-utils";
+import { EnvVar, type ReadOnlyEnv } from "./environment";
 import { Logger } from "./logging";
 import { asyncSome, BuildMode, getErrorMessage } from "./util";
 
@@ -26,17 +27,20 @@ const CODEQL_SCRATCH_DIR_STATE_KEY = "codeql-scratch-dir";
 const DATABASE_LOCATION_STATE_KEY = "database-location";
 
 /**
- * Saves the database cluster location and, when available, the CodeQL scratch directory in GitHub
- * Actions state so the init post step can locate and clean up the tracing-related files.
+ * Updates the configured scratch directory when the environment supplies one, then saves
+ * the cleanup locations in GitHub Actions state for the init post step.
  */
 export function saveStateForTracerCleanup(
-  dbLocation: string,
-  scratchDir?: string,
+  env: ReadOnlyEnv,
+  config: Config,
 ): void {
-  core.saveState(DATABASE_LOCATION_STATE_KEY, dbLocation);
-  if (scratchDir) {
-    core.saveState(CODEQL_SCRATCH_DIR_STATE_KEY, scratchDir);
+  const scratchDir = env.getOptional(EnvVar.CODEQL_SCRATCH_DIR);
+  if (scratchDir !== undefined) {
+    config.codeQLScratchDir = path.resolve(scratchDir);
   }
+
+  core.saveState(DATABASE_LOCATION_STATE_KEY, config.dbLocation);
+  core.saveState(CODEQL_SCRATCH_DIR_STATE_KEY, config.codeQLScratchDir);
 }
 
 export async function shouldEnableIndirectTracing(

@@ -709,12 +709,10 @@ async function run(
       CODEQL_REGISTRIES_AUTH: registriesAuthTokens,
     };
 
-    // The `codeql database init` command emits some necessary sensitive files.
-    // Ideally, we would use the actual file paths from the CLI, but there are
-    // many points of failure after that, which risks leaving those sensitive
-    // files on disk. Erring on the side of caution, and knowing the internal
-    // implementation of the CLI, we predict where those files will be created
-    // and track them so they can be deleted later.
+    // Indirect tracing can create files containing credentials. Record their paths before
+    // `codeql database init` so the init post step can delete the files even if the command fails.
+    // Otherwise, later steps in this job or later jobs on the same self-hosted runner
+    // could read those credentials.
     if (await shouldEnableIndirectTracing(codeql, config)) {
       saveStateForTracerCleanup(actionState.env, config);
     }

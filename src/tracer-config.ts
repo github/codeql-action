@@ -6,12 +6,12 @@ import * as core from "@actions/core";
 import { type CodeQL } from "./codeql";
 import type { ActionConfig } from "./config/action-config";
 import { type Config } from "./config-utils";
-import { EnvVar, type ReadOnlyEnv } from "./environment";
+import { EnvVar, ReadOnlyEnv } from "./environment";
 import { Logger } from "./logging";
 import { asyncSome, BuildMode, getErrorMessage } from "./util";
 
 export type TracerConfig = {
-  env: { [key: string]: string };
+  env: ReadOnlyEnv;
 };
 
 /**
@@ -118,9 +118,11 @@ async function getTracerConfigForCluster(
     "temp/tracingEnvironment/start-tracing.json",
   );
   try {
-    const tracingEnvVariables = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    const tracingEnvVariables: Record<string, string> = JSON.parse(
+      fs.readFileSync(filePath, "utf8"),
+    );
     return {
-      env: tracingEnvVariables,
+      env: new ReadOnlyEnv(tracingEnvVariables),
     };
   } catch (err) {
     logger.error(

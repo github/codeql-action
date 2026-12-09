@@ -105,9 +105,7 @@ test("getCombinedTracerConfig", async (t) => {
       await stubCodeql(),
       config,
     );
-    t.notDeepEqual(result, undefined);
-
-    t.false(Object.prototype.hasOwnProperty.call(result?.env, "CODEQL_RUNNER"));
+    t.deepEqual(result?.env.get(), startTracingEnv);
   });
 });
 

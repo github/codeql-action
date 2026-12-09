@@ -44,7 +44,7 @@ import {
   makeDiagnostic,
   makeTelemetryDiagnostic,
 } from "./diagnostics";
-import { ActionsEnvVars, EnvVar, ReadOnlyEnv } from "./environment";
+import { ActionsEnvVars, EnvVar } from "./environment";
 import { Feature, FeatureEnablement, initFeatures } from "./feature-flags";
 import {
   loadRepositoryProperties,
@@ -761,9 +761,11 @@ async function run(
     if (tracerConfig !== undefined) {
       // Update the cleanup paths using the tracer configuration; the earlier
       // prediction covers failures before this configuration is available.
-      saveStateForTracerCleanup(new ReadOnlyEnv(tracerConfig.env), config);
-      for (const [key, value] of Object.entries(tracerConfig.env)) {
-        actionState.env.export(key, value);
+      saveStateForTracerCleanup(tracerConfig.env, config);
+      for (const [key, value] of tracerConfig.env.entries()) {
+        if (value !== undefined) {
+          actionState.env.export(key, value);
+        }
       }
     }
 

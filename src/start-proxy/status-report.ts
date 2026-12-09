@@ -90,28 +90,59 @@ export function getStartProxyErrorMessage(
  */
 export class StartProxyError extends Error {
   public readonly errorType: StartProxyErrorType;
+  public readonly isConfigurationError: boolean;
 
-  constructor(errorType: StartProxyErrorType) {
+  constructor(
+    errorType: StartProxyErrorType,
+    isConfigurationError: boolean = false,
+  ) {
     super();
     this.errorType = errorType;
+    this.isConfigurationError = isConfigurationError;
+  }
+
+  override get message() {
+    return getStartProxyErrorMessage(this.errorType);
   }
 }
 
 /**
- * Returns an error message for `error` that can safely be reported in a status report,
+ * A {@link StartProxyError} that is treated like a {@link util.ConfigurationError}
+ * for telemetry, in that the reported `status` is not set to `failure`.
+ */
+export class StartProxyConfigurationError extends StartProxyError {
+  constructor(errorType: StartProxyErrorType) {
+    super(errorType, true);
+  }
+}
+
+/**
+ * Returns an {@link Error} for `error` that can safely be reported in a status report,
  * i.e. that does not contain sensitive information.
  *
- * @param error The error for which to get an error message.
+ * @param error The error for which to construct a safe {@link Error}.
  */
-export function getSafeErrorMessage(error: Error): string {
+export function getSafeError(error: Error): Error {
   // If the error is a `StartProxyError`, resolve the error type to the corresponding
   // error message.
   if (error instanceof StartProxyError) {
-    return getStartProxyErrorMessage(error.errorType);
+    const safeMessage = getStartProxyErrorMessage(error.errorType);
+
+    if (error.isConfigurationError) {
+      return new util.ConfigurationError(safeMessage);
+    } else {
+      return new Error(safeMessage);
+    }
   }
 
-  // Otherwise, omit the actual error message.
-  return `Error from start-proxy Action omitted (${error.constructor.name}).`;
+  // Otherwise, omit the actual error message. Maintain the error type if the
+  // original error was a `ConfigurationError`.
+  const safeMessage = `Error from start-proxy Action omitted (${error.constructor.name}).`;
+
+  if (error instanceof util.ConfigurationError) {
+    return new util.ConfigurationError(safeMessage);
+  }
+  return new Error(safeMessage);
 }
 
 /**
@@ -132,20 +163,20 @@ export async function sendFailedStatusReport(
   core.setFailed(`start-proxy action failed: ${error.message}`);
 
   // To avoid the possibility of leaking sensitive information into the telemetry,
-  // we don't include arbitrary error messages. Instead, `getSafeErrorMessage` will
+  // we don't include arbitrary error messages. Instead, `getSafeError` will
   // return a generic message that includes the type of the error, unless it can decide
   // that the message is safe to include.
-  const statusReportMessage = getSafeErrorMessage(error);
+  const safeError = getSafeError(error);
   const errorStatusReportBase = await createStatusReportBase(
     ActionName.StartProxy,
-    getActionsStatus(error),
+    getActionsStatus(safeError),
     startedAt,
     {
       languages: language === undefined ? undefined : [language],
     },
     await util.checkDiskUsage(logger),
     logger,
-    statusReportMessage,
+    safeError.message,
   );
   if (errorStatusReportBase !== undefined) {
     await sendStatusReport(errorStatusReportBase);

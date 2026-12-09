@@ -87,7 +87,6 @@ import { ToolsFeature } from "./tools-features";
 import {
   getCombinedTracerConfig,
   saveStateForTracerCleanup,
-  shouldEnableIndirectTracing,
 } from "./tracer-config";
 import {
   checkDiskUsage,
@@ -708,14 +707,6 @@ async function run(
       GITHUB_TOKEN: apiDetails.auth,
       CODEQL_REGISTRIES_AUTH: registriesAuthTokens,
     };
-
-    // Indirect tracing can create files containing credentials. Record their paths before
-    // `codeql database init` so the init post step can delete the files even if the command fails.
-    // Otherwise, later steps in this job or later jobs on the same self-hosted runner
-    // could read those credentials.
-    if (await shouldEnableIndirectTracing(codeql, config)) {
-      saveStateForTracerCleanup(actionState.env, config);
-    }
 
     await runDatabaseInitCluster(
       databaseInitEnvironment,

@@ -100,6 +100,10 @@ export class StartProxyError extends Error {
     this.errorType = errorType;
     this.isConfigurationError = isConfigurationError;
   }
+
+  override get message() {
+    return getStartProxyErrorMessage(this.errorType);
+  }
 }
 
 /**

@@ -1,0 +1,3 @@
+- The `latest` value for the `tools` input to the `init` and `setup-codeql` Actions is deprecated and will be removed in CodeQL Action v5. This value selected the version of CodeQL shipped with the release of the Action in use, rather than tracking the newest CodeQL release.
+
+  To use the recommended version of CodeQL, remove the `tools` input. Or, to continue selecting the version of CodeQL shipped with the release of the Action in use, use `tools: linked`, which has the same behavior as `latest`. If you set `latest` using the `github-codeql-tools` repository property, remove the property or replace `latest` with `linked` in its value. [#4375](https://github.com/github/codeql-action/pull/4375)

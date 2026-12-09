@@ -249,8 +249,6 @@ for (const {
 test.serial(
   "getCodeQLSource correctly returns bundled CLI version when tools == latest",
   async (t) => {
-    const loggedMessages: LoggedMessage[] = [];
-    const logger = getRecordingLogger(loggedMessages);
     const features = createFeatures([]);
 
     await withTmpDir(async (tmpDir) => {
@@ -265,24 +263,13 @@ test.serial(
         GitHubVariant.DOTCOM,
         false,
         features,
-        logger,
+        new RecordingLogger(),
       );
 
-      // First, ensure that the CLI version is the linked version, so that backwards
+      // Ensure that the CLI version is the linked version, so that backwards
       // compatibility is maintained.
       t.is(source.toolsVersion, LINKED_CLI_VERSION.cliVersion);
       t.is(source.sourceType, "download");
-
-      // Afterwards, ensure that we see the deprecation message in the log.
-      const expected_message: string =
-        "`tools: latest` has been renamed to `tools: linked`, but the old name is still supported. No action is required.";
-      t.assert(
-        loggedMessages.some(
-          (msg) =>
-            typeof msg.message === "string" &&
-            msg.message.includes(expected_message),
-        ),
-      );
     });
   },
 );

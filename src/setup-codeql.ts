@@ -393,12 +393,6 @@ export async function getCodeQLSource(
     logger.info(
       `'tools: ${toolsInput}' was requested, so using CodeQL version ${cliVersion}, the version shipped with the Action.`,
     );
-
-    if (toolsInput === "latest") {
-      logger.warning(
-        "`tools: latest` has been renamed to `tools: linked`, but the old name is still supported. No action is required.",
-      );
-    }
   } else if (
     toolsInput !== undefined &&
     toolsInput === CODEQL_TOOLCACHE_INPUT

@@ -109,11 +109,11 @@ jobs:
           restore_root="$RUNNER_TEMP/overlay-cache-restore"
           restored_db="$restore_root/workspace/codeql_databases"
 
-          # Confirm tracing artifacts exist in the original cluster before archiving.
-          test -s "$db/temp/tracingEnvironment/start-tracing.json"
-          test -s "$db/temp/tracingEnvironment/end-tracing.json"
-          tracer_env=$(find "$db" -name tracer.environment -size +0c -print -quit)
-          test -n "$tracer_env"
+          # Confirm excluded log paths exist before archiving, even after tracing-file cleanup.
+          for language in go javascript python; do
+            log_path=$(find "$db/$language/log" -print -quit)
+            test -n "$log_path"
+          done
 
           # Archive and extract selected database paths to verify excluded files are absent.
           cd ../action

@@ -371,19 +371,36 @@ export async function tryUploadSarifIfRunFailed(
   }
 }
 
-/** Checks whether debug artifact uploads are enabled. */
+/**
+ * Minimum CodeQL CLI version for producing debug artifacts.
+ *
+ * Older CLI versions may retain files containing secrets in the database.
+ */
+const CODEQL_VERSION_DEBUG_ARTIFACTS = "2.27.7";
+
+/**
+ * Checks whether debug artifacts should be produced and uploaded, and logs a warning explaining why
+ * if not.
+ */
 async function isDebugArtifactEnabled(
   action: ActionState<["Logger", "FeatureFlags"]>,
   codeql: CodeQL,
 ): Promise<boolean> {
-  if (await action.features.getValue(Feature.DebugArtifacts, codeql)) {
-    return true;
+  if (!(await action.features.getValue(Feature.DebugArtifacts, codeql))) {
+    action.logger.warning(
+      "Skipping producing debug artifacts because this feature has been disabled.",
+    );
+    return false;
   }
 
-  action.logger.warning(
-    "Skipping producing debug artifacts because this feature has been disabled by GitHub.",
-  );
-  return false;
+  if (!(await codeql.isVersionAtLeast(CODEQL_VERSION_DEBUG_ARTIFACTS))) {
+    action.logger.warning(
+      `Skipping producing debug artifacts because they require CodeQL CLI ${CODEQL_VERSION_DEBUG_ARTIFACTS} or later.`,
+    );
+    return false;
+  }
+
+  return true;
 }
 
 /**

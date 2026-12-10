@@ -23,7 +23,7 @@ export enum Feature {
   CsharpNewCacheKey = "csharp_new_cache_key",
   /**
    * Controls whether to allow the uploading of debug artifacts (e.g. for security purposes).
-   * Currently gated to CodeQL CLI v2.27.7 or later.
+   * Debug artifacts also require a minimum CodeQL CLI version; see `isDebugArtifactEnabled`.
    */
   DebugArtifacts = "debug_artifacts",
   DiffInformedQueries = "diff_informed_queries",

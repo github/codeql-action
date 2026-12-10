@@ -28,8 +28,12 @@ jobs:
     # Only use the Automation app in github/codeql-action. Other repositories use `GITHUB_TOKEN`,
     # which can only write to the repository the workflow runs in.
     environment: ${{ github.repository == 'github/codeql-action' && 'Automation' || '' }}
-    # Don't make releases from forks or other copies of the repository unless they opt in.
-    if: github.repository == 'github/codeql-action' || vars.CODEQL_ACTION_ENABLE_RELEASE_WORKFLOWS == 'true'
+    # Don't make releases from forks or other copies of the repository unless they opt in. Manual
+    # dispatches can run on any branch, so also check that this is a release branch.
+    if: >-
+      (github.repository == 'github/codeql-action' ||
+      vars.CODEQL_ACTION_ENABLE_RELEASE_WORKFLOWS == 'true') &&
+      startsWith(github.ref, 'refs/heads/releases/v')
     env:
       BASE_BRANCH: "${{ github.event.inputs.baseBranch || 'main' }}"
       HEAD_BRANCH: "${{ github.head_ref || github.ref }}"

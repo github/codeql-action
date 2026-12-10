@@ -27,8 +27,10 @@ jobs:
     timeout-minutes: 45
     runs-on: ubuntu-26.04
     permissions:
-      actions: read # needed to read from the Actions API in private repositories
-      contents: read # This permission is needed to allow the GitHub Actions workflow to read the contents of the repository.
+      # We need `actions: read` to read from the Actions API in private repositories.
+      actions: read
+      # We need `contents: read` to read the contents of the repository.
+      contents: read
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

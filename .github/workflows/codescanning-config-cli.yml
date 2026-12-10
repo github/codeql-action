@@ -33,7 +33,8 @@ jobs:
     continue-on-error: true
 
     permissions:
-      actions: read # needed to read from the Actions API in private repositories
+      # We need `actions: read` to read from the Actions API in private repositories.
+      actions: read
       contents: read
       packages: read
       security-events: read

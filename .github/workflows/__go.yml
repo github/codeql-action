@@ -61,6 +61,7 @@ jobs:
   go-split-workflow:
     name: "Go: split workflow with indirect tracing"
     permissions:
+      actions: read
       contents: read
       security-events: read
     uses: ./.github/workflows/__go-split-workflow.yml

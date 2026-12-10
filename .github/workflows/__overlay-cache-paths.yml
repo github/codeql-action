@@ -19,25 +19,15 @@ on:
   schedule:
     - cron: "0 5 * * *"
   workflow_dispatch:
-    inputs:
-      go-version:
-        type: string
-        description: The version of Go to install
-        required: false
-        default: ">=1.21.0"
+    inputs: {}
   workflow_call:
-    inputs:
-      go-version:
-        type: string
-        description: The version of Go to install
-        required: false
-        default: ">=1.21.0"
+    inputs: {}
 defaults:
   run:
     shell: bash
 concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || false }}
-  group: overlay-cache-paths-${{github.ref}}-${{inputs.go-version}}
+  group: overlay-cache-paths-${{github.ref}}
 jobs:
   overlay-cache-paths:
     strategy:
@@ -59,11 +49,6 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: ${{ inputs.go-version || '>=1.21.0' }}
-          cache: false
       - name: Install Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -83,12 +68,12 @@ jobs:
       - uses: ./../action/init
         id: init
         with:
-          languages: go,javascript,python
+          # Go is omitted because its overlay-base databases require build-mode
+          # autobuild, which JavaScript and Python don't support.
+          languages: javascript,python
           tools: ${{ steps.prepare-test.outputs.tools-url }}
         env:
           CODEQL_OVERLAY_DATABASE_MODE: overlay-base
-      - name: Trace Go build
-        run: go build main.go
       - uses: ./../action/analyze
         with:
           upload-database: false
@@ -96,7 +81,7 @@ jobs:
         env:
           CODEQL_PATH: ${{ steps.init.outputs.codeql-path }}
         run: |
-          for language in go javascript python; do
+          for language in javascript python; do
             database="$RUNNER_TEMP/codeql_databases/$language"
             "$CODEQL_PATH" resolve database "$database" --format=json | jq -e '.overlayBaseSpecifier != null'
             "$CODEQL_PATH" database cleanup "$database" --cache-cleanup=overlay
@@ -109,26 +94,26 @@ jobs:
           restore_root="$RUNNER_TEMP/overlay-cache-restore"
           restored_db="$restore_root/workspace/codeql_databases"
 
-          # Confirm excluded log paths exist before archiving, even after tracing-file cleanup.
-          for language in go javascript python; do
+          # Confirm excluded log paths exist before archiving.
+          for language in javascript python; do
             log_path=$(find "$db/$language/log" -print -quit)
             test -n "$log_path"
           done
 
           # Archive and extract selected database paths to verify excluded files are absent.
           cd ../action
-          npx tsx ./pr-checks/archive-then-extract.ts "$db" "$restore_root" go javascript python
+          npx tsx ./pr-checks/archive-then-extract.ts "$db" "$restore_root" javascript python
 
           # Confirm expected overlay-base files and valid databases were restored.
           test -s "$restored_db/base-database-oids.json"
-          for language in go javascript python; do
+          for language in javascript python; do
             test -s "$restored_db/$language/codeql-database.yml"
             test -d "$restored_db/$language/db-$language"
             "$CODEQL_PATH" resolve database "$restored_db/$language" --format=json | jq -e '.overlayBaseSpecifier != null'
           done
 
-          # Confirm tracing files and excluded directories were not cached.
-          unexpected=$(find "$restored_db" \( -name tracer.environment -o -name log -o -name temp -o -name working \))
+          # Confirm excluded directories were not cached.
+          unexpected=$(find "$restored_db" \( -name log -o -name temp -o -name working \))
           if [[ -n "$unexpected" ]]; then
             echo "::error::Unexpected paths in restored cache archive: $unexpected"
             exit 1

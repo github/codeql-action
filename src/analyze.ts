@@ -707,8 +707,13 @@ export async function runFinalize(
       logger,
     );
 
-    // If we didn't already end tracing in the autobuild Action, end it now.
-    if (process.env[EnvVar.AUTOBUILD_DID_COMPLETE_SUCCESSFULLY] !== "true") {
+    if (
+      // If we didn't already end tracing in the autobuild Action, end it now.
+      process.env[EnvVar.AUTOBUILD_DID_COMPLETE_SUCCESSFULLY] !== "true" &&
+      // A split workflow can run `analyze` twice: first to finalize the database,
+      // then to run queries. Only the first `analyze` should end tracing.
+      process.env[EnvVar.ANALYZE_DID_COMPLETE_SUCCESSFULLY] !== "true"
+    ) {
       await endTracingForCluster(codeql, config, logger);
     }
   } finally {

@@ -31,7 +31,9 @@ jobs:
     name: "Release info"
     runs-on: ubuntu-26.04
     # Don't make releases from forks or other copies of the repository unless they opt in.
-    if: github.repository == 'github/codeql-action' || vars.CODEQL_ACTION_ENABLE_RELEASE_WORKFLOWS == 'true'
+    if: >-
+      github.repository == 'github/codeql-action' ||
+      vars.CODEQL_ACTION_ENABLE_RELEASE_WORKFLOWS == 'true'
 
     permissions:
       contents: read

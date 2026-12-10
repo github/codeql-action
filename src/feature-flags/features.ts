@@ -22,7 +22,7 @@ export enum Feature {
   CsharpCacheBuildModeNone = "csharp_cache_bmn",
   CsharpNewCacheKey = "csharp_new_cache_key",
   /**
-   * Controls whether to allow the uploading of debug artifacts (e.g. for security purposes).
+   * Controls whether debug mode produces and uploads debug artifacts in the `init` post step.
    * Debug artifacts also require a minimum CodeQL CLI version; see `isDebugArtifactEnabled`.
    */
   DebugArtifacts = "debug_artifacts",

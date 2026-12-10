@@ -31,6 +31,7 @@ jobs:
           - javascript
 
     permissions:
+      actions: read # needed to read from the Actions API in private repositories
       contents: read
       security-events: write
 

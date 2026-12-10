@@ -28,6 +28,7 @@ jobs:
         os: [ubuntu-26.04, macos-26, windows-2025]
         node-version: [20, 24]
     permissions:
+      actions: read # needed to read from the Actions API in private repositories
       contents: read
       security-events: write # needed to upload ESLint results
     runs-on: ${{ matrix.os }}

@@ -7,7 +7,6 @@ import * as yaml from "js-yaml";
 import { ActionState } from "./action-common";
 import {
   getActionVersion,
-  getOptionalInput,
   isAnalyzingPullRequest,
   isDefaultSetup,
   isDynamicWorkflow,
@@ -48,7 +47,10 @@ import {
   addNoLanguageDiagnostic,
   makeTelemetryDiagnostic,
 } from "./diagnostics";
-import { prepareDiffInformedAnalysis } from "./diff-informed-analysis-utils";
+import {
+  getDiffRangesJsonFilePath,
+  prepareDiffInformedAnalysis,
+} from "./diff-informed";
 import { EnvVar, exportEnvVar, getEnv } from "./environment";
 import * as errorMessages from "./error-messages";
 import { Feature, FeatureEnablement, FeatureWithoutCLI } from "./feature-flags";
@@ -948,14 +950,15 @@ async function validateOverlayDatabaseMode(
  * @returns Whether TRAP caches should be downloaded and uploaded.
  */
 export function isTrapCachingEnabled(
+  action: ActionState<["ReadOnlyEnv", "Actions"]>,
   overlayDatabaseMode: OverlayDatabaseMode,
 ): boolean {
   // If the workflow specified something, always respect that.
-  const trapCaching = getOptionalInput("trap-caching");
+  const trapCaching = action.actions.getOptionalInput("trap-caching");
   if (trapCaching !== undefined) return trapCaching === "true";
 
   // On self-hosted runners which may have slow network access, disable TRAP caching by default.
-  if (!looksLikeHostedRunner()) return false;
+  if (!looksLikeHostedRunner(action.env)) return false;
 
   // Overlay analysis supersedes TRAP caching, so disable TRAP caching by default when it is active.
   if (overlayDatabaseMode !== OverlayDatabaseMode.None) {
@@ -1159,7 +1162,7 @@ export async function determineUserConfig(
  * a default config. The parsed config is then stored to a known location.
  */
 export async function initConfig(
-  actionState: ActionState<["Logger", "Env", "FeatureFlags"]>,
+  actionState: ActionState<["Logger", "Env", "Actions", "FeatureFlags"]>,
   inputs: InitConfigInputs,
 ): Promise<Config> {
   const { logger, features } = actionState;
@@ -1288,9 +1291,10 @@ export async function initConfig(
   }
 
   const hasDiffRanges = await prepareDiffInformedAnalysis(
-    inputs.codeql,
-    inputs.features,
     logger,
+    inputs.features,
+    inputs.codeql,
+    getDiffRangesJsonFilePath(actionState.env),
   );
 
   await applyIncrementalAnalysisSettings(
@@ -1300,7 +1304,7 @@ export async function initConfig(
     logger,
   );
 
-  if (isTrapCachingEnabled(config.overlayDatabaseMode)) {
+  if (isTrapCachingEnabled(actionState, config.overlayDatabaseMode)) {
     const { trapCaches, trapCacheDownloadTime } = await downloadCacheWithTime(
       inputs.codeql,
       config.languages,

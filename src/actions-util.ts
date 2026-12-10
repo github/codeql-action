@@ -78,12 +78,6 @@ export function getTemporaryDirectory(env: ReadOnlyEnv = getEnv()): string {
   );
 }
 
-const PR_DIFF_RANGE_JSON_FILENAME = "pr-diff-range.json";
-
-export function getDiffRangesJsonFilePath(env: Env = getEnv()): string {
-  return path.join(getTemporaryDirectory(env), PR_DIFF_RANGE_JSON_FILENAME);
-}
-
 export function getActionVersion(): string {
   return __CODEQL_ACTION_VERSION__;
 }
@@ -306,12 +300,12 @@ export function isGitHubHostedRunner(env: ReadOnlyEnv = getEnv()) {
 }
 
 /** Determines whether the workflow trigger is `dynamic`. */
-export function isDynamicWorkflow(env: Env = getEnv()): boolean {
+export function isDynamicWorkflow(env: ReadOnlyEnv = getEnv()): boolean {
   return getWorkflowEventName(env) === "dynamic";
 }
 
 /** Determines whether we are running in default setup. */
-export function isDefaultSetup(env: Env = getEnv()): boolean {
+export function isDefaultSetup(env: ReadOnlyEnv = getEnv()): boolean {
   return isDynamicWorkflow(env);
 }
 

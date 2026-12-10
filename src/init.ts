@@ -75,7 +75,7 @@ export async function initCodeQL(
 }
 
 export async function initConfig(
-  actionState: ActionState<["Logger", "Env", "FeatureFlags"]>,
+  actionState: ActionState<["Logger", "Env", "Actions", "FeatureFlags"]>,
   inputs: configUtils.InitConfigInputs,
 ): Promise<configUtils.Config> {
   return await withGroupAsync("Load language configuration", async () => {

@@ -379,7 +379,10 @@ export function getCachePaths(
   return [
     getBaseDatabaseOidsFilePath(config),
     ...sortedLanguages.flatMap((language) => {
-      const databasePath = getCodeQLDatabasePath(config, language);
+      // @actions/cache hashes these patterns into the cache version, so keep
+      // relative db-locations relative across runners. Avoid
+      // getCodeQLDatabasePath, which resolves them against the workspace root.
+      const databasePath = path.join(config.dbLocation, language);
       return [
         path.join(databasePath, "*"),
         `!${path.join(databasePath, "log")}`,

@@ -307,6 +307,30 @@ test.serial("getCachePaths sorts languages without mutating config", (t) => {
   ]);
 });
 
+test.serial(
+  "getCachePaths keeps a relative db-location independent of the working directory",
+  (t) => {
+    const config = createTestConfig({
+      dbLocation: "dbs",
+      languages: [BuiltInLanguage.javascript],
+    });
+    const workspaceA = path.resolve("/workspace-a");
+    const workspaceB = path.resolve("/workspace-b");
+    const cwdStub = sinon.stub(process, "cwd");
+    try {
+      cwdStub.returns(workspaceA);
+      const pathsA = getCachePaths(config);
+      cwdStub.returns(workspaceB);
+      const pathsB = getCachePaths(config);
+
+      t.deepEqual(pathsA, pathsB);
+      t.true(pathsA.every((p) => !path.isAbsolute(p.replace(/^!/, ""))));
+    } finally {
+      cwdStub.restore();
+    }
+  },
+);
+
 test.serial("overlay-base database cache keys remain stable", async (t) => {
   const logger = new RecordingLogger();
   const config = createTestConfig({ languages: ["python", "javascript"] });

@@ -12,7 +12,7 @@ import * as codeql from "./codeql";
 import * as configUtils from "./config-utils";
 import * as debugArtifacts from "./debug-artifacts";
 import { getTempDiagnosticsRoot } from "./diagnostics";
-import { EnvVar } from "./environment";
+import { ActionsEnvVars, EnvVar } from "./environment";
 import { Feature } from "./feature-flags";
 import { setUpFeatureFlagTests } from "./feature-flags/testing-util";
 import * as initActionPostHelper from "./init-action-post-helper";
@@ -346,6 +346,40 @@ test.serial(
         logger.messages.filter((message) => message.type === "warning"),
         [],
       );
+    });
+  },
+);
+
+test.serial(
+  "init-post cleans up the database cluster on self-hosted runners if the debug artifact feature check fails",
+  async (t) => {
+    await util.withTmpDir(async (tmpDir) => {
+      setupActionsVars(tmpDir, tmpDir);
+      process.env[ActionsEnvVars.RUNNER_ENVIRONMENT] = "self-hosted";
+      const dbLocation = path.join(tmpDir, "codeql_databases");
+      fs.mkdirSync(dbLocation);
+
+      const features = createFeatures([]);
+      sinon
+        .stub(features, "getValue")
+        .rejects(new Error("Feature check failed"));
+
+      await t.throwsAsync(
+        initActionPostHelper.uploadFailureInfo(
+          sinon.spy(),
+          sinon.spy(),
+          mockCodeQLVersion("2.27.7"),
+          createTestConfig({ debugMode: true, dbLocation }),
+          parseRepositoryNwo("github/codeql-action"),
+          features,
+          "success",
+          getTestEnv(),
+          new RecordingLogger(),
+        ),
+        { message: "Feature check failed" },
+      );
+
+      t.false(fs.existsSync(dbLocation));
     });
   },
 );

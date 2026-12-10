@@ -452,83 +452,86 @@ export async function uploadFailureInfo(
   env: ReadOnlyEnv,
   logger: Logger,
 ): Promise<UploadFailedSarifResult> {
-  await recordOverlayStatus(codeql, config, features, jobStatus, env, logger);
+  try {
+    await recordOverlayStatus(codeql, config, features, jobStatus, env, logger);
 
-  const uploadFailedSarifResult = await tryUploadSarifIfRunFailed(
-    config,
-    repositoryNwo,
-    features,
-    logger,
-  );
-
-  if (uploadFailedSarifResult.upload_failed_run_skipped_because) {
-    logger.debug(
-      "Won't upload a failed SARIF file for this CodeQL analysis because: " +
-        `${uploadFailedSarifResult.upload_failed_run_skipped_because}.`,
+    const uploadFailedSarifResult = await tryUploadSarifIfRunFailed(
+      config,
+      repositoryNwo,
+      features,
+      logger,
     );
-  }
-  // Throw an error if in integration tests, we expected to upload a SARIF file for a failed run
-  // but we didn't upload anything.
-  if (
-    process.env["CODEQL_ACTION_EXPECT_UPLOAD_FAILED_SARIF"] === "true" &&
-    !uploadFailedSarifResult.raw_upload_size_bytes
-  ) {
-    const error = JSON.stringify(uploadFailedSarifResult);
-    throw new Error(
-      "Expected to upload a failed SARIF file for this CodeQL code scanning run, " +
-        `but the result was instead ${error}.`,
-    );
-  }
 
-  if (process.env["CODEQL_ACTION_EXPECT_UPLOAD_FAILED_SARIF"] === "true") {
-    if (!github.context.payload.pull_request?.head.repo.fork) {
-      await removeUploadedSarif(uploadFailedSarifResult, logger);
+    if (uploadFailedSarifResult.upload_failed_run_skipped_because) {
+      logger.debug(
+        "Won't upload a failed SARIF file for this CodeQL analysis because: " +
+          `${uploadFailedSarifResult.upload_failed_run_skipped_because}.`,
+      );
+    }
+    // Throw an error if in integration tests, we expected to upload a SARIF file for a failed run
+    // but we didn't upload anything.
+    if (
+      process.env["CODEQL_ACTION_EXPECT_UPLOAD_FAILED_SARIF"] === "true" &&
+      !uploadFailedSarifResult.raw_upload_size_bytes
+    ) {
+      const error = JSON.stringify(uploadFailedSarifResult);
+      throw new Error(
+        "Expected to upload a failed SARIF file for this CodeQL code scanning run, " +
+          `but the result was instead ${error}.`,
+      );
+    }
+
+    if (process.env["CODEQL_ACTION_EXPECT_UPLOAD_FAILED_SARIF"] === "true") {
+      if (!github.context.payload.pull_request?.head.repo.fork) {
+        await removeUploadedSarif(uploadFailedSarifResult, logger);
+      } else {
+        logger.info(
+          "Skipping deletion of failed SARIF because the workflow was triggered from a fork of " +
+            "codeql-action and doesn't have the appropriate permissions for deletion.",
+        );
+      }
+    }
+
+    // Upload appropriate Actions artifacts for debugging
+    if (config.debugMode && hasConfigKey(config, "dbLocation")) {
+      if (await isDebugArtifactEnabled({ logger, features }, codeql)) {
+        logger.info(
+          "Debug mode is on. Uploading available database bundles and logs as Actions debugging artifacts...",
+        );
+        await uploadAllAvailableDebugArtifacts(codeql, config, logger);
+      }
+      await printDebugLogs(logger, config);
+    }
+
+    return uploadFailedSarifResult;
+  } finally {
+    // Databases shouldn't be left behind on self-hosted runners, even if something above throws.
+    if (actionsUtil.isSelfHostedRunner() && config.dbLocation) {
+      try {
+        fs.rmSync(config.dbLocation, {
+          recursive: true,
+          force: true,
+          maxRetries: 3,
+        });
+        logger.info(
+          `Cleaned up database cluster directory ${config.dbLocation}.`,
+        );
+      } catch (e) {
+        logger.warning(
+          `Failed to clean up database cluster directory ${config.dbLocation}. Details: ${e}`,
+        );
+      }
+    } else if (config.dbLocation === undefined) {
+      logger.debug(
+        "Skipping cleanup of database cluster directory since the configuration does not include a database path.",
+      );
     } else {
-      logger.info(
-        "Skipping deletion of failed SARIF because the workflow was triggered from a fork of " +
-          "codeql-action and doesn't have the appropriate permissions for deletion.",
+      logger.debug(
+        "Skipping cleanup of database cluster directory since we are running on a GitHub-hosted " +
+          "runner which will be automatically cleaned up.",
       );
     }
   }
-
-  // Upload appropriate Actions artifacts for debugging
-  if (config.debugMode && hasConfigKey(config, "dbLocation")) {
-    if (await isDebugArtifactEnabled({ logger, features }, codeql)) {
-      logger.info(
-        "Debug mode is on. Uploading available database bundles and logs as Actions debugging artifacts...",
-      );
-      await uploadAllAvailableDebugArtifacts(codeql, config, logger);
-    }
-    await printDebugLogs(logger, config);
-  }
-
-  if (actionsUtil.isSelfHostedRunner() && config.dbLocation) {
-    try {
-      fs.rmSync(config.dbLocation, {
-        recursive: true,
-        force: true,
-        maxRetries: 3,
-      });
-      logger.info(
-        `Cleaned up database cluster directory ${config.dbLocation}.`,
-      );
-    } catch (e) {
-      logger.warning(
-        `Failed to clean up database cluster directory ${config.dbLocation}. Details: ${e}`,
-      );
-    }
-  } else if (config.dbLocation === undefined) {
-    logger.debug(
-      "Skipping cleanup of database cluster directory since the configuration does not include a database path.",
-    );
-  } else {
-    logger.debug(
-      "Skipping cleanup of database cluster directory since we are running on a GitHub-hosted " +
-        "runner which will be automatically cleaned up.",
-    );
-  }
-
-  return uploadFailedSarifResult;
 }
 
 /**

@@ -372,11 +372,21 @@ export async function tryUploadSarifIfRunFailed(
 }
 
 /**
- * Minimum CodeQL CLI version for producing debug artifacts.
+ * Minimum CodeQL CLI release version for producing debug artifacts.
  *
  * Older CLI versions may retain files containing secrets in the database.
  */
 const CODEQL_VERSION_DEBUG_ARTIFACTS = "2.27.7";
+
+/**
+ * Minimum version of CodeQL CLI nightly builds for producing debug artifacts.
+ *
+ * Nightly builds are versioned as the next release plus build metadata, for example
+ * `2.27.7+202612092225`, so a nightly build may not contain all the changes in the release with
+ * the same version. Nightly builds of 2.27.8 and later are expected to contain all the changes in
+ * the 2.27.7 release.
+ */
+const CODEQL_NIGHTLY_VERSION_DEBUG_ARTIFACTS = "2.27.8";
 
 /**
  * Checks whether debug artifacts should be produced and uploaded, and logs a warning explaining why
@@ -393,9 +403,17 @@ async function isDebugArtifactEnabled(
     return false;
   }
 
-  if (!(await codeql.isVersionAtLeast(CODEQL_VERSION_DEBUG_ARTIFACTS))) {
+  // Only plain `major.minor.patch` versions are releases. Treat any other version, such as one with
+  // build metadata, as a nightly build.
+  const isRelease = /^\d+\.\d+\.\d+$/.test((await codeql.getVersion()).version);
+  const minimumVersion = isRelease
+    ? CODEQL_VERSION_DEBUG_ARTIFACTS
+    : CODEQL_NIGHTLY_VERSION_DEBUG_ARTIFACTS;
+  if (!(await codeql.isVersionAtLeast(minimumVersion))) {
     action.logger.warning(
-      `Skipping producing debug artifacts because they require CodeQL CLI ${CODEQL_VERSION_DEBUG_ARTIFACTS} or later.`,
+      isRelease
+        ? `Skipping producing debug artifacts because they require CodeQL CLI ${CODEQL_VERSION_DEBUG_ARTIFACTS} or later.`
+        : `Skipping producing debug artifacts because they require CodeQL CLI ${CODEQL_VERSION_DEBUG_ARTIFACTS} or later, or a nightly build of ${CODEQL_NIGHTLY_VERSION_DEBUG_ARTIFACTS} or later.`,
     );
     return false;
   }

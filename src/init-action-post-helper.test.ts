@@ -173,6 +173,59 @@ for (const version of ["2.27.6", "2.27.7", "2.28.0"]) {
   );
 }
 
+for (const { version, shouldUpload } of [
+  // Nightly builds of 2.27.7 may not contain all the changes in the 2.27.7 release.
+  { version: "2.27.7+202612092225", shouldUpload: false },
+  { version: "2.27.8+202612162225", shouldUpload: true },
+]) {
+  test.serial(
+    `init-post action with debug mode on ${shouldUpload ? "uploads" : "skips"} debug artifacts for CodeQL CLI nightly build ${version}`,
+    async (t) => {
+      return await util.withTmpDir(async (tmpDir) => {
+        const uploadAllAvailableDebugArtifactsSpy = sinon.spy();
+        const logger = new RecordingLogger();
+        const features = setUpFeatureFlagTests(tmpDir, logger, {
+          type: util.GitHubVariant.GHES,
+          version: "3.0.0",
+        });
+        delete process.env["CODEQL_ACTION_DEBUG_ARTIFACTS"];
+        const codeqlObject = mockCodeQLVersion(version);
+        const versionCheckSpy = sinon.spy(codeqlObject, "isVersionAtLeast");
+
+        await initActionPostHelper.uploadFailureInfo(
+          uploadAllAvailableDebugArtifactsSpy,
+          sinon.spy(),
+          codeqlObject,
+          createTestConfig({ debugMode: true }),
+          parseRepositoryNwo("github/codeql-action"),
+          features,
+          "success",
+          getTestEnv(),
+          logger,
+        );
+
+        t.is(
+          uploadAllAvailableDebugArtifactsSpy.callCount,
+          shouldUpload ? 1 : 0,
+        );
+        t.true(versionCheckSpy.calledOnceWith("2.27.8"));
+        t.deepEqual(
+          logger.messages.filter((message) => message.type === "warning"),
+          shouldUpload
+            ? []
+            : [
+                {
+                  type: "warning",
+                  message:
+                    "Skipping producing debug artifacts because they require CodeQL CLI 2.27.7 or later, or a nightly build of 2.27.8 or later.",
+                },
+              ],
+        );
+      });
+    },
+  );
+}
+
 test.serial(
   "init-post skips debug artifact upload if the feature is disabled",
   async (t) => {

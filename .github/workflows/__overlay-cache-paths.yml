@@ -133,6 +133,7 @@ jobs:
           test -s "$restored_db/base-database-oids.json"
           test -s "$restored_db/go/codeql-database.yml"
           test -d "$restored_db/go/db-go"
+          test -f "$restored_db/go/overlay-base-metadata"
           "$CODEQL_PATH" resolve database "$restored_db/go" --format=json | jq -e '.overlayBaseSpecifier != null'
 
           # Confirm excluded directories were not cached.

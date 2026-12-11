@@ -51,6 +51,7 @@ on:
       - "PR Check - Local CodeQL bundle"
       - "PR Check - Multi-language repository"
       - "PR Check - Overlay database init fallback"
+      - "PR Check - Overlay-base database cache paths"
       - "PR Check - Packaging: Action input"
       - "PR Check - Packaging: Config and input"
       - "PR Check - Packaging: Config and input passed to the CLI"

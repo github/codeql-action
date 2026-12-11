@@ -73,7 +73,6 @@ function createTestInitConfigInputs(
       dbLocation: undefined,
       configInput: undefined,
       buildModeInput: undefined,
-      ramInput: undefined,
       dependencyCachingEnabled: CachingKind.None,
       debugMode: false,
       debugArtifactName: "",
@@ -1025,7 +1024,6 @@ interface OverlayDatabaseModeTestSetup {
   hasSubmodules: boolean;
   codeScanningConfig: UserConfig;
   diskUsage: DiskUsage | undefined;
-  memoryFlagValue: number;
   shouldSkipOverlayAnalysisDueToCachedStatus: boolean;
   repositoryProperties: RepositoryProperties;
 }
@@ -1046,7 +1044,6 @@ const defaultOverlayDatabaseModeTestSetup: OverlayDatabaseModeTestSetup = {
     numAvailableBytes: 50_000_000_000,
     numTotalBytes: 100_000_000_000,
   },
-  memoryFlagValue: 6920,
   shouldSkipOverlayAnalysisDueToCachedStatus: false,
   repositoryProperties: {},
 };
@@ -1101,8 +1098,6 @@ const checkOverlayEnablementMacro = makeMacro({
           .stub(actionsUtil, "isAnalyzingPullRequest")
           .returns(setup.isPullRequest);
 
-        sinon.stub(util, "getCodeQLMemoryLimit").returns(setup.memoryFlagValue);
-
         // Set up CodeQL mock
         const codeql = mockCodeQLVersion(setup.codeqlVersion);
 
@@ -1128,7 +1123,6 @@ const checkOverlayEnablementMacro = makeMacro({
           setup.gitRoot, // repositoryRoot
           tempDir, // sourceRoot
           setup.buildMode,
-          undefined,
           setup.codeScanningConfig,
           setup.repositoryProperties,
           setup.gitVersion,
@@ -1454,58 +1448,6 @@ checkOverlayEnablementMacro.serial(
 );
 
 checkOverlayEnablementMacro.serial(
-  "No overlay-base database on default branch if memory flag is too low",
-  {
-    languages: [BuiltInLanguage.javascript],
-    features: [
-      Feature.OverlayAnalysis,
-      Feature.OverlayAnalysisCodeScanningJavascript,
-    ],
-    isDefaultBranch: true,
-    memoryFlagValue: 3072,
-    codeqlVersion: "2.24.2",
-  },
-  {
-    disabledReason: OverlayDisabledReason.InsufficientMemory,
-  },
-);
-
-checkOverlayEnablementMacro.serial(
-  "Overlay-base database on default branch if memory flag is too low but CodeQL >= 2.24.3",
-  {
-    languages: [BuiltInLanguage.javascript],
-    features: [
-      Feature.OverlayAnalysis,
-      Feature.OverlayAnalysisCodeScanningJavascript,
-    ],
-    isDefaultBranch: true,
-    memoryFlagValue: 3072,
-  },
-  {
-    overlayDatabaseMode: OverlayDatabaseMode.OverlayBase,
-    useOverlayDatabaseCaching: true,
-  },
-);
-
-checkOverlayEnablementMacro.serial(
-  "Overlay-base database on default branch if memory flag is too low and skip resource checks flag is enabled",
-  {
-    languages: [BuiltInLanguage.javascript],
-    features: [
-      Feature.OverlayAnalysis,
-      Feature.OverlayAnalysisCodeScanningJavascript,
-      Feature.OverlayAnalysisSkipResourceChecks,
-    ],
-    isDefaultBranch: true,
-    memoryFlagValue: 3072,
-  },
-  {
-    overlayDatabaseMode: OverlayDatabaseMode.OverlayBase,
-    useOverlayDatabaseCaching: true,
-  },
-);
-
-checkOverlayEnablementMacro.serial(
   "No overlay-base database on default branch when cached status indicates previous failure",
   {
     languages: [BuiltInLanguage.javascript],
@@ -1745,58 +1687,6 @@ checkOverlayEnablementMacro.serial(
   },
   {
     disabledReason: OverlayDisabledReason.UnableToDetermineDiskUsage,
-  },
-);
-
-checkOverlayEnablementMacro.serial(
-  "No overlay analysis on PR if memory flag is too low",
-  {
-    languages: [BuiltInLanguage.javascript],
-    features: [
-      Feature.OverlayAnalysis,
-      Feature.OverlayAnalysisCodeScanningJavascript,
-    ],
-    isPullRequest: true,
-    memoryFlagValue: 3072,
-    codeqlVersion: "2.24.2",
-  },
-  {
-    disabledReason: OverlayDisabledReason.InsufficientMemory,
-  },
-);
-
-checkOverlayEnablementMacro.serial(
-  "Overlay analysis on PR if memory flag is too low but CodeQL >= 2.24.3",
-  {
-    languages: [BuiltInLanguage.javascript],
-    features: [
-      Feature.OverlayAnalysis,
-      Feature.OverlayAnalysisCodeScanningJavascript,
-    ],
-    isPullRequest: true,
-    memoryFlagValue: 3072,
-  },
-  {
-    overlayDatabaseMode: OverlayDatabaseMode.Overlay,
-    useOverlayDatabaseCaching: true,
-  },
-);
-
-checkOverlayEnablementMacro.serial(
-  "Overlay analysis on PR if memory flag is too low and skip resource checks flag is enabled",
-  {
-    languages: [BuiltInLanguage.javascript],
-    features: [
-      Feature.OverlayAnalysis,
-      Feature.OverlayAnalysisCodeScanningJavascript,
-      Feature.OverlayAnalysisSkipResourceChecks,
-    ],
-    isPullRequest: true,
-    memoryFlagValue: 3072,
-  },
-  {
-    overlayDatabaseMode: OverlayDatabaseMode.Overlay,
-    useOverlayDatabaseCaching: true,
   },
 );
 

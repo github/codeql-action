@@ -3,10 +3,11 @@ import * as path from "path";
 
 import * as core from "@actions/core";
 
+import type { ActionState } from "./action-common";
 import { type CodeQL } from "./codeql";
 import type { ActionConfig } from "./config/action-config";
 import { type Config } from "./config-utils";
-import { EnvVar, getEnv, ReadOnlyEnv } from "./environment";
+import { EnvVar, ReadOnlyEnv } from "./environment";
 import { Logger } from "./logging";
 import { asyncSome, BuildMode, getErrorMessage } from "./util";
 
@@ -75,13 +76,13 @@ export async function shouldEnableIndirectTracing(
  * tracing again.
  */
 export async function endTracingForCluster(
+  action: ActionState<["Env", "Logger"]>,
   codeql: CodeQL,
   config: Config,
-  logger: Logger,
 ): Promise<void> {
   if (!(await shouldEnableIndirectTracing(codeql, config))) return;
 
-  logger.info(
+  action.logger.info(
     "Unsetting build tracing environment variables. Subsequent steps of this job will not be traced.",
   );
 
@@ -110,7 +111,7 @@ export async function endTracingForCluster(
       `Failed to parse file containing end tracing environment variables: ${e}`,
     );
   }
-  getEnv().export(EnvVar.DID_END_TRACING, "true");
+  action.env.export(EnvVar.DID_END_TRACING, "true");
 }
 
 async function getTracerConfigForCluster(

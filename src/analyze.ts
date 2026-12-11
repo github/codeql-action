@@ -679,13 +679,13 @@ export async function runQueries(
 }
 
 export async function runFinalize(
+  action: ActionState<["Env", "Logger"]>,
   features: FeatureEnablement,
   outputDir: string,
   threadsFlag: string,
   memoryFlag: string,
   codeql: CodeQL,
   config: configUtils.Config,
-  logger: Logger,
 ): Promise<DatabaseCreationTimings> {
   try {
     await fs.promises.rm(outputDir, { force: true, recursive: true });
@@ -704,18 +704,18 @@ export async function runFinalize(
       config,
       threadsFlag,
       memoryFlag,
-      logger,
+      action.logger,
     );
 
     // Tracing may already have ended in the autobuild Action or an earlier `analyze`,
     // for example in a split workflow. Only end tracing once.
-    if (process.env[EnvVar.DID_END_TRACING] !== "true") {
-      await endTracingForCluster(codeql, config, logger);
+    if (action.env.getOptional(EnvVar.DID_END_TRACING) !== "true") {
+      await endTracingForCluster(action, codeql, config);
     }
   } finally {
     // These files can contain secrets and are no longer needed after finalization.
-    await deleteTracingScripts(logger, config.dbLocation);
-    await deleteTracerEnvironmentFile(logger, config);
+    await deleteTracingScripts(action.logger, config.dbLocation);
+    await deleteTracerEnvironmentFile(action.logger, config);
   }
   return timings;
 }

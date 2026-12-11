@@ -113,9 +113,17 @@ jobs:
           restore_root="$RUNNER_TEMP/overlay-cache-restore"
           restored_db="$restore_root/workspace/codeql_databases"
 
-          # Confirm excluded log paths exist before archiving.
-          log_path=$(find "$db/go/log" -print -quit)
-          test -n "$log_path"
+          # Add a file to the log, temp and working directories of the cluster and
+          # of the Go database, creating them if needed, so that the search below
+          # fails if the cache includes any of them. This build doesn't use
+          # indirect tracing, which writes to the cluster's temp and working
+          # directories.
+          for parent in "$db" "$db/go"; do
+            for excluded in log temp working; do
+              mkdir -p "$parent/$excluded"
+              touch "$parent/$excluded/excluded.txt"
+            done
+          done
 
           # Archive and extract selected database paths to verify excluded files are absent.
           cd ../action

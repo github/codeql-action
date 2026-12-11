@@ -1915,6 +1915,20 @@ checkOverlayEnablementMacro.serial(
 );
 
 checkOverlayEnablementMacro.serial(
+  "Error for overlay-base database requested by environment variable with CodeQL nightly build 2.27.7+202612092225",
+  {
+    overlayDatabaseEnvVar: "overlay-base",
+    codeqlVersion: "2.27.7+202612092225",
+  },
+  {
+    configurationError:
+      "Cannot build the overlay-base database requested by CODEQL_OVERLAY_DATABASE_MODE " +
+      "because overlay analysis requires a stable CodeQL CLI release of 2.27.7 or later, " +
+      "or a nightly build of 2.27.8 or later.",
+  },
+);
+
+checkOverlayEnablementMacro.serial(
   "No overlay-base database on default branch with CodeQL 2.27.6",
   {
     languages: [BuiltInLanguage.javascript],

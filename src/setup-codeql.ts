@@ -36,6 +36,7 @@ import {
 } from "./feature-flags";
 import { BuiltInLanguage } from "./languages";
 import { Logger } from "./logging";
+import { CODEQL_OVERLAY_MINIMUM_VERSION } from "./overlay";
 import { getCodeQlVersionsForOverlayBaseDatabases } from "./overlay/caching";
 import {
   getPerLanguageBundleLanguage,
@@ -182,8 +183,8 @@ async function findOverridingToolsInCache(
 }
 
 /**
- * Returns the sorted set of enabled versions that have cached overlay-base databases for the
- * given languages.
+ * Returns the sorted set of enabled versions that can use overlay analysis and have cached
+ * overlay-base databases for the given languages.
  */
 export async function getEnabledVersionsWithOverlayBaseDatabases(
   defaultCliVersion: CodeQLDefaultVersionInfo,
@@ -213,8 +214,12 @@ export async function getEnabledVersionsWithOverlayBaseDatabases(
   }
 
   const cachedVersionsSet = new Set(cachedVersions);
-  return defaultCliVersion.enabledVersions.filter((v) =>
-    cachedVersionsSet.has(v.cliVersion),
+  // Enabled default versions are expected to be stable releases, so they only need to meet the
+  // minimum release version for overlay analysis.
+  return defaultCliVersion.enabledVersions.filter(
+    (v) =>
+      cachedVersionsSet.has(v.cliVersion) &&
+      semver.gte(v.cliVersion, CODEQL_OVERLAY_MINIMUM_VERSION),
   );
 }
 

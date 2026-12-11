@@ -1797,6 +1797,31 @@ test.serial(
   },
 );
 
+test.serial(
+  "getEnabledVersionsWithOverlayBaseDatabases skips enabled versions older than the overlay minimum",
+  async (t) => {
+    sinon.stub(api, "getAutomationID").resolves("test/");
+    sinon.stub(api, "listActionsCaches").resolves([
+      {
+        key: await fakeOverlayBaseCacheKey("javascript", "2.27.6", "abc-1-1"),
+      },
+    ]);
+
+    const result = await setupCodeql.getEnabledVersionsWithOverlayBaseDatabases(
+      {
+        enabledVersions: [
+          { cliVersion: "2.27.7", tagName: "codeql-bundle-v2.27.7" },
+          { cliVersion: "2.27.6", tagName: "codeql-bundle-v2.27.6" },
+        ],
+        toolsFeatureFlagsValid: true,
+      },
+      ["javascript"],
+      new RecordingLogger(),
+    );
+    t.deepEqual(result, []);
+  },
+);
+
 /** The CLI version that the toolcache cleanup tests download. */
 const CLEANUP_CLI_VERSION = "2.21.0";
 /** The bundle version that the toolcache cleanup tests download. */

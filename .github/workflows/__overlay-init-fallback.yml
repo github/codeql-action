@@ -36,8 +36,6 @@ jobs:
         include:
           - os: ubuntu-26.04
             version: linked
-          - os: ubuntu-26.04
-            version: nightly-latest
     name: Overlay database init fallback
     if: github.triggering_actor != 'dependabot[bot]'
     permissions:

@@ -12,8 +12,9 @@ import { getBaseDatabaseOidsFilePath } from "../util";
  * Minimum CodeQL CLI release version for overlay analysis.
  *
  * Older CLI versions may retain files containing secrets in the database cluster, which the Action
- * saves to the Actions cache for automatically created overlay-base databases. For simplicity, this
- * minimum applies to all overlay analysis, including runs that don't save to the cache.
+ * saves to the Actions cache for automatically created overlay-base databases, and which workflows
+ * that set `CODEQL_OVERLAY_DATABASE_MODE` to `overlay-base` are expected to save themselves. For
+ * simplicity, this minimum also applies to overlay databases.
  */
 export const CODEQL_OVERLAY_MINIMUM_VERSION = "2.27.7";
 

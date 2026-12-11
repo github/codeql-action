@@ -665,12 +665,14 @@ interface EnabledOverlayConfig {
  *   - If we are analyzing the default branch, use `OverlayBase` with caching.
  * - Otherwise, use `None`.
  *
- * For `Overlay` and `OverlayBase`, the function performs further checks and
- * reverts to `None` if any check should fail.
+ * For `Overlay` and `OverlayBase`, the function performs further checks, and
+ * reverts to `None` or throws if a check fails.
  *
  * @returns A `Success` containing the overlay database mode and whether the
  * action should perform overlay-base database caching, or a `Failure`
  * containing the reason why overlay analysis is disabled.
+ * @throws {ConfigurationError} if `CODEQL_OVERLAY_DATABASE_MODE` requests an
+ * `OverlayBase` database and the CodeQL CLI is too old for overlay analysis.
  */
 export async function checkOverlayEnablement(
   codeql: CodeQL,
@@ -799,9 +801,12 @@ export async function checkOverlayEnablement(
 
 /**
  * Validates that the given overlay database mode is compatible with the current
- * configuration (build mode, CodeQL version, git repository, git version). Returns
+ * configuration (CodeQL version, build mode, git repository, git version). Returns
  * the mode unchanged if all checks pass, or falls back to `None` with the
  * appropriate disabled reason.
+ *
+ * @throws {ConfigurationError} if `overlayModeSetExplicitly` is true, the mode is
+ * `OverlayBase`, and the CodeQL CLI is too old for overlay analysis.
  */
 async function validateOverlayDatabaseMode(
   overlayDatabaseMode: Exclude<OverlayDatabaseMode, OverlayDatabaseMode.None>,
@@ -815,6 +820,35 @@ async function validateOverlayDatabaseMode(
   gitVersion: GitVersionInfo | undefined,
   logger: Logger,
 ): Promise<Result<EnabledOverlayConfig, OverlayDisabledReason>> {
+  // Check the CodeQL version first, so that an explicitly requested overlay-base database fails here
+  // rather than falling back to a full database because of another check.
+  const isRelease = await codeql.isStableRelease();
+  const minimumVersion = isRelease
+    ? CODEQL_OVERLAY_MINIMUM_VERSION
+    : CODEQL_OVERLAY_MINIMUM_NIGHTLY_VERSION;
+  if (!(await codeql.isVersionAtLeast(minimumVersion))) {
+    const reason = isRelease
+      ? `the CodeQL CLI is older than ${CODEQL_OVERLAY_MINIMUM_VERSION}`
+      : `overlay analysis requires a stable CodeQL CLI release of ${CODEQL_OVERLAY_MINIMUM_VERSION} or later, ` +
+        `or a nightly build of ${CODEQL_OVERLAY_MINIMUM_NIGHTLY_VERSION} or later`;
+    // When the overlay-base mode is set explicitly, the workflow is expected to save the database
+    // cluster itself, and older CLI versions may retain secrets in the cluster. So fail rather than
+    // fall back to a full database.
+    if (
+      overlayModeSetExplicitly &&
+      overlayDatabaseMode === OverlayDatabaseMode.OverlayBase
+    ) {
+      throw new ConfigurationError(
+        `Cannot build the ${overlayDatabaseMode} database requested by ` +
+          `CODEQL_OVERLAY_DATABASE_MODE because ${reason}.`,
+      );
+    }
+    logger.warning(
+      `Cannot build an ${overlayDatabaseMode} database because ${reason}. ` +
+        "Falling back to creating a normal full database instead.",
+    );
+    return new Failure(OverlayDisabledReason.IncompatibleCodeQl);
+  }
   if (
     buildMode !== BuildMode.None &&
     (
@@ -836,21 +870,6 @@ async function validateOverlayDatabaseMode(
         "Falling back to creating a normal full database instead.",
     );
     return new Failure(OverlayDisabledReason.IncompatibleBuildMode);
-  }
-  const isRelease = await codeql.isStableRelease();
-  const minimumVersion = isRelease
-    ? CODEQL_OVERLAY_MINIMUM_VERSION
-    : CODEQL_OVERLAY_MINIMUM_NIGHTLY_VERSION;
-  if (!(await codeql.isVersionAtLeast(minimumVersion))) {
-    const reason = isRelease
-      ? `the CodeQL CLI is older than ${CODEQL_OVERLAY_MINIMUM_VERSION}`
-      : `overlay analysis requires a stable CodeQL CLI release of ${CODEQL_OVERLAY_MINIMUM_VERSION} or later, ` +
-        `or a nightly build of ${CODEQL_OVERLAY_MINIMUM_NIGHTLY_VERSION} or later`;
-    logger.warning(
-      `Cannot build an ${overlayDatabaseMode} database because ${reason}. ` +
-        "Falling back to creating a normal full database instead.",
-    );
-    return new Failure(OverlayDisabledReason.IncompatibleCodeQl);
   }
   if (repositoryRoot === undefined) {
     logger.warning(

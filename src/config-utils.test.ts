@@ -1062,6 +1062,10 @@ const checkOverlayEnablementMacro = makeMacro({
           disabledReason: OverlayDisabledReason;
           /** If specified, the warnings that `checkOverlayEnablement` is expected to log. */
           warnings?: string[];
+        }
+      | {
+          /** The message of the `ConfigurationError` that `checkOverlayEnablement` should throw. */
+          configurationError: string;
         },
   ) => {
     return await withTmpDir(async (tempDir) => {
@@ -1116,7 +1120,7 @@ const checkOverlayEnablementMacro = makeMacro({
           .stub(gitUtils, "isAnalyzingDefaultBranch")
           .resolves(setup.isDefaultBranch);
 
-        const result = await configUtils.checkOverlayEnablement(
+        const resultPromise = configUtils.checkOverlayEnablement(
           codeql,
           features,
           setup.languages,
@@ -1129,6 +1133,15 @@ const checkOverlayEnablementMacro = makeMacro({
           logger,
         );
 
+        if ("configurationError" in expected) {
+          await t.throwsAsync(resultPromise, {
+            instanceOf: ConfigurationError,
+            message: expected.configurationError,
+          });
+          return;
+        }
+
+        const result = await resultPromise;
         if ("disabledReason" in expected) {
           t.deepEqual(result, new Failure(expected.disabledReason));
           if (expected.warnings !== undefined) {
@@ -1868,6 +1881,36 @@ checkOverlayEnablementMacro.serial(
   },
   {
     disabledReason: OverlayDisabledReason.IncompatibleCodeQl,
+  },
+);
+
+checkOverlayEnablementMacro.serial(
+  "Error for overlay-base database requested by environment variable with CodeQL 2.27.6",
+  {
+    overlayDatabaseEnvVar: "overlay-base",
+    codeqlVersion: "2.27.6",
+  },
+  {
+    configurationError:
+      "Cannot build the overlay-base database requested by CODEQL_OVERLAY_DATABASE_MODE " +
+      "because the CodeQL CLI is older than 2.27.7.",
+  },
+);
+
+checkOverlayEnablementMacro.serial(
+  "Error for overlay-base database requested by environment variable with CodeQL 2.27.6 and autobuild with traced language",
+  {
+    overlayDatabaseEnvVar: "overlay-base",
+    codeqlVersion: "2.27.6",
+    // The build mode alone would cause a fallback to a full database, so this test ensures that the
+    // CodeQL version check runs first.
+    buildMode: BuildMode.Autobuild,
+    languages: [BuiltInLanguage.java],
+  },
+  {
+    configurationError:
+      "Cannot build the overlay-base database requested by CODEQL_OVERLAY_DATABASE_MODE " +
+      "because the CodeQL CLI is older than 2.27.7.",
   },
 );
 

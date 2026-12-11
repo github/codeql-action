@@ -371,19 +371,54 @@ export async function tryUploadSarifIfRunFailed(
   }
 }
 
-/** Checks whether debug artifact uploads are enabled. */
+/**
+ * Minimum CodeQL CLI release version for producing debug artifacts.
+ *
+ * Older CLI versions may retain files containing secrets in the database.
+ */
+const CODEQL_VERSION_DEBUG_ARTIFACTS = "2.27.7";
+
+/**
+ * Minimum version of CodeQL CLI nightly builds for producing debug artifacts.
+ *
+ * Nightly builds are versioned as the next release plus build metadata, for example
+ * `2.27.7+202612092225`, so a nightly build may not contain all the changes in the release with
+ * the same version. Nightly builds of 2.27.8 and later are expected to contain all the changes in
+ * the 2.27.7 release.
+ */
+const CODEQL_NIGHTLY_VERSION_DEBUG_ARTIFACTS = "2.27.8";
+
+/**
+ * Checks whether debug artifacts should be produced and uploaded, and logs a warning explaining why
+ * if not.
+ */
 async function isDebugArtifactEnabled(
   action: ActionState<["Logger", "FeatureFlags"]>,
   codeql: CodeQL,
 ): Promise<boolean> {
-  if (await action.features.getValue(Feature.DebugArtifacts, codeql)) {
-    return true;
+  if (!(await action.features.getValue(Feature.DebugArtifacts, codeql))) {
+    action.logger.warning(
+      "Skipping producing debug artifacts because this feature has been disabled.",
+    );
+    return false;
   }
 
-  action.logger.warning(
-    "Skipping producing debug artifacts because this feature has been disabled by GitHub.",
-  );
-  return false;
+  // Only plain `major.minor.patch` versions are releases. Treat any other version, such as one with
+  // build metadata, as a nightly build.
+  const isRelease = /^\d+\.\d+\.\d+$/.test((await codeql.getVersion()).version);
+  const minimumVersion = isRelease
+    ? CODEQL_VERSION_DEBUG_ARTIFACTS
+    : CODEQL_NIGHTLY_VERSION_DEBUG_ARTIFACTS;
+  if (!(await codeql.isVersionAtLeast(minimumVersion))) {
+    action.logger.warning(
+      isRelease
+        ? `Skipping producing debug artifacts because they require CodeQL CLI ${CODEQL_VERSION_DEBUG_ARTIFACTS} or later.`
+        : `Skipping producing debug artifacts because they require CodeQL CLI ${CODEQL_VERSION_DEBUG_ARTIFACTS} or later, or a nightly build of ${CODEQL_NIGHTLY_VERSION_DEBUG_ARTIFACTS} or later.`,
+    );
+    return false;
+  }
+
+  return true;
 }
 
 /**
@@ -417,83 +452,86 @@ export async function uploadFailureInfo(
   env: ReadOnlyEnv,
   logger: Logger,
 ): Promise<UploadFailedSarifResult> {
-  await recordOverlayStatus(codeql, config, features, jobStatus, env, logger);
+  try {
+    await recordOverlayStatus(codeql, config, features, jobStatus, env, logger);
 
-  const uploadFailedSarifResult = await tryUploadSarifIfRunFailed(
-    config,
-    repositoryNwo,
-    features,
-    logger,
-  );
-
-  if (uploadFailedSarifResult.upload_failed_run_skipped_because) {
-    logger.debug(
-      "Won't upload a failed SARIF file for this CodeQL analysis because: " +
-        `${uploadFailedSarifResult.upload_failed_run_skipped_because}.`,
+    const uploadFailedSarifResult = await tryUploadSarifIfRunFailed(
+      config,
+      repositoryNwo,
+      features,
+      logger,
     );
-  }
-  // Throw an error if in integration tests, we expected to upload a SARIF file for a failed run
-  // but we didn't upload anything.
-  if (
-    process.env["CODEQL_ACTION_EXPECT_UPLOAD_FAILED_SARIF"] === "true" &&
-    !uploadFailedSarifResult.raw_upload_size_bytes
-  ) {
-    const error = JSON.stringify(uploadFailedSarifResult);
-    throw new Error(
-      "Expected to upload a failed SARIF file for this CodeQL code scanning run, " +
-        `but the result was instead ${error}.`,
-    );
-  }
 
-  if (process.env["CODEQL_ACTION_EXPECT_UPLOAD_FAILED_SARIF"] === "true") {
-    if (!github.context.payload.pull_request?.head.repo.fork) {
-      await removeUploadedSarif(uploadFailedSarifResult, logger);
+    if (uploadFailedSarifResult.upload_failed_run_skipped_because) {
+      logger.debug(
+        "Won't upload a failed SARIF file for this CodeQL analysis because: " +
+          `${uploadFailedSarifResult.upload_failed_run_skipped_because}.`,
+      );
+    }
+    // Throw an error if in integration tests, we expected to upload a SARIF file for a failed run
+    // but we didn't upload anything.
+    if (
+      process.env["CODEQL_ACTION_EXPECT_UPLOAD_FAILED_SARIF"] === "true" &&
+      !uploadFailedSarifResult.raw_upload_size_bytes
+    ) {
+      const error = JSON.stringify(uploadFailedSarifResult);
+      throw new Error(
+        "Expected to upload a failed SARIF file for this CodeQL code scanning run, " +
+          `but the result was instead ${error}.`,
+      );
+    }
+
+    if (process.env["CODEQL_ACTION_EXPECT_UPLOAD_FAILED_SARIF"] === "true") {
+      if (!github.context.payload.pull_request?.head.repo.fork) {
+        await removeUploadedSarif(uploadFailedSarifResult, logger);
+      } else {
+        logger.info(
+          "Skipping deletion of failed SARIF because the workflow was triggered from a fork of " +
+            "codeql-action and doesn't have the appropriate permissions for deletion.",
+        );
+      }
+    }
+
+    // Upload appropriate Actions artifacts for debugging
+    if (config.debugMode && hasConfigKey(config, "dbLocation")) {
+      if (await isDebugArtifactEnabled({ logger, features }, codeql)) {
+        logger.info(
+          "Debug mode is on. Uploading available database bundles and logs as Actions debugging artifacts...",
+        );
+        await uploadAllAvailableDebugArtifacts(codeql, config, logger);
+      }
+      await printDebugLogs(logger, config);
+    }
+
+    return uploadFailedSarifResult;
+  } finally {
+    // Databases shouldn't be left behind on self-hosted runners, even if something above throws.
+    if (actionsUtil.isSelfHostedRunner() && config.dbLocation) {
+      try {
+        fs.rmSync(config.dbLocation, {
+          recursive: true,
+          force: true,
+          maxRetries: 3,
+        });
+        logger.info(
+          `Cleaned up database cluster directory ${config.dbLocation}.`,
+        );
+      } catch (e) {
+        logger.warning(
+          `Failed to clean up database cluster directory ${config.dbLocation}. Details: ${e}`,
+        );
+      }
+    } else if (config.dbLocation === undefined) {
+      logger.debug(
+        "Skipping cleanup of database cluster directory since the configuration does not include a database path.",
+      );
     } else {
-      logger.info(
-        "Skipping deletion of failed SARIF because the workflow was triggered from a fork of " +
-          "codeql-action and doesn't have the appropriate permissions for deletion.",
+      logger.debug(
+        "Skipping cleanup of database cluster directory since we are running on a GitHub-hosted " +
+          "runner which will be automatically cleaned up.",
       );
     }
   }
-
-  // Upload appropriate Actions artifacts for debugging
-  if (config.debugMode && hasConfigKey(config, "dbLocation")) {
-    if (await isDebugArtifactEnabled({ logger, features }, codeql)) {
-      logger.info(
-        "Debug mode is on. Uploading available database bundles and logs as Actions debugging artifacts...",
-      );
-      await uploadAllAvailableDebugArtifacts(codeql, config, logger);
-    }
-    await printDebugLogs(logger, config);
-  }
-
-  if (actionsUtil.isSelfHostedRunner() && config.dbLocation) {
-    try {
-      fs.rmSync(config.dbLocation, {
-        recursive: true,
-        force: true,
-        maxRetries: 3,
-      });
-      logger.info(
-        `Cleaned up database cluster directory ${config.dbLocation}.`,
-      );
-    } catch (e) {
-      logger.warning(
-        `Failed to clean up database cluster directory ${config.dbLocation}. Details: ${e}`,
-      );
-    }
-  } else if (config.dbLocation === undefined) {
-    logger.debug(
-      "Skipping cleanup of database cluster directory since the configuration does not include a database path.",
-    );
-  } else {
-    logger.debug(
-      "Skipping cleanup of database cluster directory since we are running on a GitHub-hosted " +
-        "runner which will be automatically cleaned up.",
-    );
-  }
-
-  return uploadFailedSarifResult;
 }
 
 /**

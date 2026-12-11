@@ -12,7 +12,7 @@ import * as codeql from "./codeql";
 import * as configUtils from "./config-utils";
 import * as debugArtifacts from "./debug-artifacts";
 import { getTempDiagnosticsRoot } from "./diagnostics";
-import { EnvVar } from "./environment";
+import { ActionsEnvVars, EnvVar } from "./environment";
 import { Feature } from "./feature-flags";
 import { setUpFeatureFlagTests } from "./feature-flags/testing-util";
 import * as initActionPostHelper from "./init-action-post-helper";
@@ -164,7 +164,60 @@ for (const version of ["2.27.6", "2.27.7", "2.28.0"]) {
                 {
                   type: "warning",
                   message:
-                    "Skipping producing debug artifacts because this feature has been disabled by GitHub.",
+                    "Skipping producing debug artifacts because they require CodeQL CLI 2.27.7 or later.",
+                },
+              ],
+        );
+      });
+    },
+  );
+}
+
+for (const { version, shouldUpload } of [
+  // Nightly builds of 2.27.7 may not contain all the changes in the 2.27.7 release.
+  { version: "2.27.7+202612092225", shouldUpload: false },
+  { version: "2.27.8+202612162225", shouldUpload: true },
+]) {
+  test.serial(
+    `init-post action with debug mode on ${shouldUpload ? "uploads" : "skips"} debug artifacts for CodeQL CLI nightly build ${version}`,
+    async (t) => {
+      return await util.withTmpDir(async (tmpDir) => {
+        const uploadAllAvailableDebugArtifactsSpy = sinon.spy();
+        const logger = new RecordingLogger();
+        const features = setUpFeatureFlagTests(tmpDir, logger, {
+          type: util.GitHubVariant.GHES,
+          version: "3.0.0",
+        });
+        delete process.env["CODEQL_ACTION_DEBUG_ARTIFACTS"];
+        const codeqlObject = mockCodeQLVersion(version);
+        const versionCheckSpy = sinon.spy(codeqlObject, "isVersionAtLeast");
+
+        await initActionPostHelper.uploadFailureInfo(
+          uploadAllAvailableDebugArtifactsSpy,
+          sinon.spy(),
+          codeqlObject,
+          createTestConfig({ debugMode: true }),
+          parseRepositoryNwo("github/codeql-action"),
+          features,
+          "success",
+          getTestEnv(),
+          logger,
+        );
+
+        t.is(
+          uploadAllAvailableDebugArtifactsSpy.callCount,
+          shouldUpload ? 1 : 0,
+        );
+        t.true(versionCheckSpy.calledOnceWith("2.27.8"));
+        t.deepEqual(
+          logger.messages.filter((message) => message.type === "warning"),
+          shouldUpload
+            ? []
+            : [
+                {
+                  type: "warning",
+                  message:
+                    "Skipping producing debug artifacts because they require CodeQL CLI 2.27.7 or later, or a nightly build of 2.27.8 or later.",
                 },
               ],
         );
@@ -211,7 +264,46 @@ test.serial(
           {
             type: "warning",
             message:
-              "Skipping producing debug artifacts because this feature has been disabled by GitHub.",
+              "Skipping producing debug artifacts because this feature has been disabled.",
+          },
+        ],
+      );
+    });
+  },
+);
+
+test.serial(
+  "init-post skips debug artifact upload for CodeQL CLI 2.27.6 even if the feature is enabled by an environment variable",
+  async (t) => {
+    await util.withTmpDir(async (tmpDir) => {
+      const uploadAllAvailableDebugArtifactsSpy = sinon.spy();
+      const logger = new RecordingLogger();
+      const features = setUpFeatureFlagTests(tmpDir, logger, {
+        type: util.GitHubVariant.GHES,
+        version: "3.0.0",
+      });
+      process.env["CODEQL_ACTION_DEBUG_ARTIFACTS"] = "true";
+
+      await initActionPostHelper.uploadFailureInfo(
+        uploadAllAvailableDebugArtifactsSpy,
+        sinon.spy(),
+        mockCodeQLVersion("2.27.6"),
+        createTestConfig({ debugMode: true }),
+        parseRepositoryNwo("github/codeql-action"),
+        features,
+        "success",
+        getTestEnv(),
+        logger,
+      );
+
+      t.true(uploadAllAvailableDebugArtifactsSpy.notCalled);
+      t.deepEqual(
+        logger.messages.filter((message) => message.type === "warning"),
+        [
+          {
+            type: "warning",
+            message:
+              "Skipping producing debug artifacts because they require CodeQL CLI 2.27.7 or later.",
           },
         ],
       );
@@ -254,6 +346,40 @@ test.serial(
         logger.messages.filter((message) => message.type === "warning"),
         [],
       );
+    });
+  },
+);
+
+test.serial(
+  "init-post cleans up the database cluster on self-hosted runners if the debug artifact feature check fails",
+  async (t) => {
+    await util.withTmpDir(async (tmpDir) => {
+      setupActionsVars(tmpDir, tmpDir);
+      process.env[ActionsEnvVars.RUNNER_ENVIRONMENT] = "self-hosted";
+      const dbLocation = path.join(tmpDir, "codeql_databases");
+      fs.mkdirSync(dbLocation);
+
+      const features = createFeatures([]);
+      sinon
+        .stub(features, "getValue")
+        .rejects(new Error("Feature check failed"));
+
+      await t.throwsAsync(
+        initActionPostHelper.uploadFailureInfo(
+          sinon.spy(),
+          sinon.spy(),
+          mockCodeQLVersion("2.27.7"),
+          createTestConfig({ debugMode: true, dbLocation }),
+          parseRepositoryNwo("github/codeql-action"),
+          features,
+          "success",
+          getTestEnv(),
+          new RecordingLogger(),
+        ),
+        { message: "Feature check failed" },
+      );
+
+      t.false(fs.existsSync(dbLocation));
     });
   },
 );

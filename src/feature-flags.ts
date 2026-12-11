@@ -130,6 +130,11 @@ export const featureConfig = {
     envVar: "CODEQL_ACTION_CSHARP_NEW_CACHE_KEY",
     minimumVersion: undefined,
   },
+  [Feature.DebugArtifacts]: {
+    defaultValue: true,
+    envVar: "CODEQL_ACTION_DEBUG_ARTIFACTS",
+    minimumVersion: undefined,
+  },
   [Feature.DiffInformedQueries]: {
     defaultValue: true,
     envVar: "CODEQL_ACTION_DIFF_INFORMED_QUERIES",

@@ -19,15 +19,25 @@ on:
   schedule:
     - cron: "0 5 * * *"
   workflow_dispatch:
-    inputs: {}
+    inputs:
+      go-version:
+        type: string
+        description: The version of Go to install
+        required: false
+        default: ">=1.21.0"
   workflow_call:
-    inputs: {}
+    inputs:
+      go-version:
+        type: string
+        description: The version of Go to install
+        required: false
+        default: ">=1.21.0"
 defaults:
   run:
     shell: bash
 concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || false }}
-  group: overlay-cache-paths-${{github.ref}}
+  group: overlay-cache-paths-${{github.ref}}-${{inputs.go-version}}
 jobs:
   overlay-cache-paths:
     strategy:
@@ -49,6 +59,11 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ inputs.go-version || '>=1.21.0' }}
+          cache: false
       - name: Install Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -68,9 +83,13 @@ jobs:
       - uses: ./../action/init
         id: init
         with:
-          # Go is omitted because its overlay-base databases require build-mode
-          # autobuild, which JavaScript and Python don't support.
-          languages: javascript,python
+          # Go is the only language that can be traced when building an
+          # overlay-base database, which makes it the most likely to leave build
+          # artifacts in the database. Only the Go autobuilder is expected to
+          # produce an overlay-base database, so use build-mode autobuild rather
+          # than a manual build.
+          build-mode: autobuild
+          languages: go
           tools: ${{ steps.prepare-test.outputs.tools-url }}
         env:
           CODEQL_OVERLAY_DATABASE_MODE: overlay-base
@@ -79,15 +98,13 @@ jobs:
       - uses: ./../action/analyze
         with:
           upload-database: false
-      - name: Clean and verify overlay-base databases
+      - name: Clean and verify overlay-base database
         env:
           CODEQL_PATH: ${{ steps.init.outputs.codeql-path }}
         run: |
-          for language in javascript python; do
-            database="$RUNNER_TEMP/codeql_databases/$language"
-            "$CODEQL_PATH" resolve database "$database" --format=json | jq -e '.overlayBaseSpecifier != null'
-            "$CODEQL_PATH" database cleanup "$database" --cache-cleanup=overlay
-          done
+          database="$RUNNER_TEMP/codeql_databases/go"
+          "$CODEQL_PATH" resolve database "$database" --format=json | jq -e '.overlayBaseSpecifier != null'
+          "$CODEQL_PATH" database cleanup "$database" --cache-cleanup=overlay
       - name: Check cache archive contents
         env:
           CODEQL_PATH: ${{ steps.init.outputs.codeql-path }}
@@ -97,22 +114,18 @@ jobs:
           restored_db="$restore_root/workspace/codeql_databases"
 
           # Confirm excluded log paths exist before archiving.
-          for language in javascript python; do
-            log_path=$(find "$db/$language/log" -print -quit)
-            test -n "$log_path"
-          done
+          log_path=$(find "$db/go/log" -print -quit)
+          test -n "$log_path"
 
           # Archive and extract selected database paths to verify excluded files are absent.
           cd ../action
-          npx tsx ./pr-checks/archive-then-extract.ts "$db" "$restore_root" javascript python
+          npx tsx ./pr-checks/archive-then-extract.ts "$db" "$restore_root" go
 
           # Confirm expected overlay-base files and valid databases were restored.
           test -s "$restored_db/base-database-oids.json"
-          for language in javascript python; do
-            test -s "$restored_db/$language/codeql-database.yml"
-            test -d "$restored_db/$language/db-$language"
-            "$CODEQL_PATH" resolve database "$restored_db/$language" --format=json | jq -e '.overlayBaseSpecifier != null'
-          done
+          test -s "$restored_db/go/codeql-database.yml"
+          test -d "$restored_db/go/db-go"
+          "$CODEQL_PATH" resolve database "$restored_db/go" --format=json | jq -e '.overlayBaseSpecifier != null'
 
           # Confirm excluded directories were not cached.
           unexpected=$(find "$restored_db" \( -name log -o -name temp -o -name working \))

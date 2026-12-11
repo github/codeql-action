@@ -8,7 +8,24 @@ import { getFileOidsUnderPath, getGitRoot } from "../git-utils";
 import { Logger } from "../logging";
 import { getBaseDatabaseOidsFilePath } from "../util";
 
-export const CODEQL_OVERLAY_MINIMUM_VERSION = "2.23.8";
+/**
+ * Minimum CodeQL CLI release version for overlay analysis.
+ *
+ * Older CLI versions may retain files containing secrets in the database cluster, which the Action
+ * saves to the Actions cache for automatically created overlay-base databases. For simplicity, this
+ * minimum applies to all overlay analysis, including runs that don't save to the cache.
+ */
+export const CODEQL_OVERLAY_MINIMUM_VERSION = "2.27.7";
+
+/**
+ * Minimum version of CodeQL CLI nightly builds for overlay analysis.
+ *
+ * Nightly builds are versioned as the next release plus build metadata, for example
+ * `2.27.7+202612092225`, so a nightly build may not contain all the changes in the release with
+ * the same version. Nightly builds of 2.27.8 and later are expected to contain all the changes in
+ * the 2.27.7 release.
+ */
+export const CODEQL_OVERLAY_MINIMUM_NIGHTLY_VERSION = "2.27.8";
 
 // Per-language minimum CLI versions for overlay analysis, based on release
 // validation data.

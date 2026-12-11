@@ -9,7 +9,6 @@ import * as defaults from "./defaults.json";
 import { Feature } from "./feature-flags/features";
 import { Logger } from "./logging";
 import {
-  CODEQL_OVERLAY_MINIMUM_VERSION,
   CODEQL_OVERLAY_MINIMUM_VERSION_CPP,
   CODEQL_OVERLAY_MINIMUM_VERSION_CSHARP,
   CODEQL_OVERLAY_MINIMUM_VERSION_GO,
@@ -186,7 +185,9 @@ export const featureConfig = {
   [Feature.OverlayAnalysis]: {
     defaultValue: false,
     envVar: "CODEQL_ACTION_OVERLAY_ANALYSIS",
-    minimumVersion: CODEQL_OVERLAY_MINIMUM_VERSION,
+    // The minimum CLI version for overlay analysis is checked in `validateOverlayDatabaseMode`
+    // instead, since a feature's `minimumVersion` can't tell nightly builds from releases.
+    minimumVersion: undefined,
   },
   // Per-language overlay feature flags. Each has minimumVersion set to the
   // minimum CLI version that supports overlay analysis for that language.

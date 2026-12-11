@@ -67,7 +67,10 @@ import {
 } from "./git-utils";
 import { BuiltInLanguage, Language } from "./languages";
 import { Logger } from "./logging";
-import { CODEQL_OVERLAY_MINIMUM_VERSION } from "./overlay";
+import {
+  CODEQL_OVERLAY_MINIMUM_NIGHTLY_VERSION,
+  CODEQL_OVERLAY_MINIMUM_VERSION,
+} from "./overlay";
 import {
   addOverlayDisablementDiagnostics,
   OverlayDisabledReason,
@@ -897,10 +900,17 @@ async function validateOverlayDatabaseMode(
     );
     return new Failure(OverlayDisabledReason.IncompatibleBuildMode);
   }
-  if (!(await codeql.isVersionAtLeast(CODEQL_OVERLAY_MINIMUM_VERSION))) {
+  const isRelease = await codeql.isStableRelease();
+  const minimumVersion = isRelease
+    ? CODEQL_OVERLAY_MINIMUM_VERSION
+    : CODEQL_OVERLAY_MINIMUM_NIGHTLY_VERSION;
+  if (!(await codeql.isVersionAtLeast(minimumVersion))) {
+    const reason = isRelease
+      ? `the CodeQL CLI is older than ${CODEQL_OVERLAY_MINIMUM_VERSION}`
+      : `overlay analysis requires a stable CodeQL CLI release of ${CODEQL_OVERLAY_MINIMUM_VERSION} or later, ` +
+        `or a nightly build of ${CODEQL_OVERLAY_MINIMUM_NIGHTLY_VERSION} or later`;
     logger.warning(
-      `Cannot build an ${overlayDatabaseMode} database because ` +
-        `the CodeQL CLI is older than ${CODEQL_OVERLAY_MINIMUM_VERSION}. ` +
+      `Cannot build an ${overlayDatabaseMode} database because ${reason}. ` +
         "Falling back to creating a normal full database instead.",
     );
     return new Failure(OverlayDisabledReason.IncompatibleCodeQl);

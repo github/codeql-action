@@ -438,14 +438,8 @@ export function createStubCodeQL(partialCodeql: Partial<CodeQL>): CodeQL {
     isVersionAtLeast: resolveFunction(
       partialCodeql,
       "isVersionAtLeast",
-      async (requiredVersion) => {
-        return (
-          !!partialCodeql.getVersion &&
-          semver.gte(
-            (await partialCodeql.getVersion()).version,
-            requiredVersion,
-          )
-        );
+      async function (this: CodeQL, requiredVersion: string) {
+        return semver.gte((await this.getVersion()).version, requiredVersion);
       },
     ),
     isStableRelease: resolveFunction(
@@ -459,9 +453,9 @@ export function createStubCodeQL(partialCodeql: Partial<CodeQL>): CodeQL {
     supportsFeature: resolveFunction(
       partialCodeql,
       "supportsFeature",
-      async (feature) =>
-        !!partialCodeql.getVersion &&
-        isSupportedToolsFeature(await partialCodeql.getVersion(), feature),
+      async function (this: CodeQL, feature: ToolsFeature) {
+        return isSupportedToolsFeature(await this.getVersion(), feature);
+      },
     ),
     isTracedLanguage: resolveFunction(partialCodeql, "isTracedLanguage"),
     isScannedLanguage: resolveFunction(partialCodeql, "isScannedLanguage"),

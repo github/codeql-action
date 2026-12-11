@@ -67,10 +67,7 @@ import {
 } from "./git-utils";
 import { BuiltInLanguage, Language } from "./languages";
 import { Logger } from "./logging";
-import {
-  CODEQL_OVERLAY_MINIMUM_NIGHTLY_VERSION,
-  CODEQL_OVERLAY_MINIMUM_VERSION,
-} from "./overlay";
+import { CODEQL_OVERLAY_MINIMUM_VERSION } from "./overlay";
 import {
   addOverlayDisablementDiagnostics,
   OverlayDisabledReason,
@@ -822,15 +819,10 @@ async function validateOverlayDatabaseMode(
 ): Promise<Result<EnabledOverlayConfig, OverlayDisabledReason>> {
   // Check the CodeQL version first, so that an explicitly requested overlay-base database fails here
   // rather than falling back to a full database because of another check.
-  const isRelease = await codeql.isStableRelease();
-  const minimumVersion = isRelease
-    ? CODEQL_OVERLAY_MINIMUM_VERSION
-    : CODEQL_OVERLAY_MINIMUM_NIGHTLY_VERSION;
-  if (!(await codeql.isVersionAtLeast(minimumVersion))) {
-    const reason = isRelease
-      ? `the CodeQL CLI is older than ${CODEQL_OVERLAY_MINIMUM_VERSION}`
-      : `overlay analysis requires a stable CodeQL CLI release of ${CODEQL_OVERLAY_MINIMUM_VERSION} or later, ` +
-        `or a nightly build of ${CODEQL_OVERLAY_MINIMUM_NIGHTLY_VERSION} or later`;
+  if (!(await codeql.isVersionAtLeast(CODEQL_OVERLAY_MINIMUM_VERSION))) {
+    const reason =
+      `overlay analysis requires a CodeQL CLI release of ${CODEQL_OVERLAY_MINIMUM_VERSION} or ` +
+      "later, or a nightly build of a later version";
     // When the overlay-base mode is set explicitly, the workflow is expected to save the database
     // cluster itself, and older CLI versions may retain secrets in the cluster. So fail rather than
     // fall back to a full database.

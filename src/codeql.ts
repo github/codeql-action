@@ -76,7 +76,8 @@ export interface CodeQL {
   getVersion(): Promise<VersionInfo>;
   /**
    * Determines whether the CLI installation represented by this {@link CodeQL} instance
-   * has at least the {@link requiredVersion}.
+   * has at least the {@link requiredVersion}. A nightly build counts as older than the release with
+   * the same version, as described for {@link isCodeQLVersionAtLeast}.
    */
   isVersionAtLeast(requiredVersion: string): Promise<boolean>;
   /**
@@ -416,6 +417,35 @@ function resolveFunction<K extends keyof CodeQL, T extends CodeQL[K]>(
 }
 
 /**
+ * Returns whether the CodeQL CLI version `version` is at least `requiredVersion`, which is expected
+ * to be a release version such as `2.27.7`.
+ *
+ * Nightly builds are versioned as the next release plus build metadata, for example
+ * `2.27.7+202612092225`, so a nightly build may not contain all the changes in the release with the
+ * same version. A version with build metadata and no pre-release tag is therefore treated as older
+ * than the release with the same version, but newer than any earlier release.
+ *
+ * @throws if `version` isn't a valid semantic version.
+ */
+export function isCodeQLVersionAtLeast(
+  version: string,
+  requiredVersion: string,
+): boolean {
+  const parsed = semver.parse(version);
+  if (parsed === null) {
+    throw new Error(`Unable to parse CodeQL CLI version '${version}'.`);
+  }
+  if (parsed.build.length > 0 && parsed.prerelease.length === 0) {
+    // Compare the nightly build as a pre-release of its version.
+    return semver.gte(
+      `${parsed.major}.${parsed.minor}.${parsed.patch}-0`,
+      requiredVersion,
+    );
+  }
+  return semver.gte(parsed, requiredVersion);
+}
+
+/**
  * Returns whether `version` is the version of a stable CodeQL CLI release, as described for
  * {@link CodeQL.isStableRelease}.
  */
@@ -439,7 +469,10 @@ export function createStubCodeQL(partialCodeql: Partial<CodeQL>): CodeQL {
       partialCodeql,
       "isVersionAtLeast",
       async function (this: CodeQL, requiredVersion: string) {
-        return semver.gte((await this.getVersion()).version, requiredVersion);
+        return isCodeQLVersionAtLeast(
+          (await this.getVersion()).version,
+          requiredVersion,
+        );
       },
     ),
     isStableRelease: resolveFunction(
@@ -543,7 +576,10 @@ export async function getCodeQLForCmd(
       return result;
     },
     async isVersionAtLeast(requiredVersion: string) {
-      return semver.gte((await this.getVersion()).version, requiredVersion);
+      return isCodeQLVersionAtLeast(
+        (await this.getVersion()).version,
+        requiredVersion,
+      );
     },
     async isStableRelease() {
       return isStableReleaseVersion((await this.getVersion()).version);

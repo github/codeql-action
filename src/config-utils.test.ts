@@ -1893,7 +1893,8 @@ checkOverlayEnablementMacro.serial(
   {
     configurationError:
       "Cannot build the overlay-base database requested by CODEQL_OVERLAY_DATABASE_MODE " +
-      "because the CodeQL CLI is older than 2.27.7.",
+      "because overlay analysis requires a CodeQL CLI release of 2.27.7 or later, " +
+      "or a nightly build of a later version.",
   },
 );
 
@@ -1910,7 +1911,8 @@ checkOverlayEnablementMacro.serial(
   {
     configurationError:
       "Cannot build the overlay-base database requested by CODEQL_OVERLAY_DATABASE_MODE " +
-      "because the CodeQL CLI is older than 2.27.7.",
+      "because overlay analysis requires a CodeQL CLI release of 2.27.7 or later, " +
+      "or a nightly build of a later version.",
   },
 );
 
@@ -1923,8 +1925,8 @@ checkOverlayEnablementMacro.serial(
   {
     configurationError:
       "Cannot build the overlay-base database requested by CODEQL_OVERLAY_DATABASE_MODE " +
-      "because overlay analysis requires a stable CodeQL CLI release of 2.27.7 or later, " +
-      "or a nightly build of 2.27.8 or later.",
+      "because overlay analysis requires a CodeQL CLI release of 2.27.7 or later, " +
+      "or a nightly build of a later version.",
   },
 );
 
@@ -1939,7 +1941,8 @@ checkOverlayEnablementMacro.serial(
   {
     disabledReason: OverlayDisabledReason.IncompatibleCodeQl,
     warnings: [
-      "Cannot build an overlay-base database because the CodeQL CLI is older than 2.27.7. " +
+      "Cannot build an overlay-base database because overlay analysis requires a CodeQL CLI " +
+        "release of 2.27.7 or later, or a nightly build of a later version. " +
         "Falling back to creating a normal full database instead.",
     ],
   },
@@ -1957,8 +1960,8 @@ checkOverlayEnablementMacro.serial(
   {
     disabledReason: OverlayDisabledReason.IncompatibleCodeQl,
     warnings: [
-      "Cannot build an overlay-base database because overlay analysis requires a stable " +
-        "CodeQL CLI release of 2.27.7 or later, or a nightly build of 2.27.8 or later. " +
+      "Cannot build an overlay-base database because overlay analysis requires a CodeQL CLI " +
+        "release of 2.27.7 or later, or a nightly build of a later version. " +
         "Falling back to creating a normal full database instead.",
     ],
   },

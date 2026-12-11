@@ -186,7 +186,7 @@ export const featureConfig = {
     defaultValue: false,
     envVar: "CODEQL_ACTION_OVERLAY_ANALYSIS",
     // The minimum CLI version for overlay analysis is checked in `validateOverlayDatabaseMode`
-    // instead, since a feature's `minimumVersion` can't tell nightly builds from releases.
+    // instead, which logs a warning if the CLI is too old.
     minimumVersion: undefined,
   },
   // Per-language overlay feature flags. Each has minimumVersion set to the

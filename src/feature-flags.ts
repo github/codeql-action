@@ -132,6 +132,8 @@ export const featureConfig = {
   [Feature.DebugArtifacts]: {
     defaultValue: true,
     envVar: "CODEQL_ACTION_DEBUG_ARTIFACTS",
+    // The minimum CLI version for debug artifacts is checked in `isDebugArtifactEnabled` instead, so
+    // that the warning it logs says whether the CLI is too old or the feature is disabled.
     minimumVersion: undefined,
   },
   [Feature.DiffInformedQueries]: {

@@ -1,5 +1,5 @@
 name: "Overlay-base database cache paths"
-description: "Checks that excluded files are not included in the overlay-base database cache"
+description: "Checks that excluded files are not included in the overlay-base database cache, and that the cached database supports overlay analysis"
 versions:
   - linked
   - nightly-latest
@@ -69,3 +69,24 @@ steps:
         exit 1
       fi
       test ! -e "$restored_db/diagnostic"
+  - name: Run overlay analysis on the restored database
+    env:
+      CODEQL_PATH: ${{ steps.init.outputs.codeql-path }}
+    run: |
+      # Build and analyze an overlay database on top of the restored database,
+      # to check that overlay analysis works with only the cached files.
+      restored_db="$RUNNER_TEMP/overlay-cache-restore/workspace/codeql_databases"
+
+      echo "// Overlay change" >> main.go
+      echo '{"changes": ["main.go"]}' > "$RUNNER_TEMP/overlay-changes.json"
+
+      "$CODEQL_PATH" database init --db-cluster "$restored_db" --source-root . \
+        --language=go --build-mode=autobuild \
+        --overlay-changes="$RUNNER_TEMP/overlay-changes.json" \
+        --no-calculate-baseline
+      "$CODEQL_PATH" database trace-command --use-build-mode --working-dir . "$restored_db/go"
+      "$CODEQL_PATH" database finalize --finalize-dataset "$restored_db/go"
+      grep -qx "overlayDatabase: true" "$restored_db/go/codeql-database.yml"
+      "$CODEQL_PATH" database analyze "$restored_db/go" \
+        codeql/go-queries:codeql-suites/go-code-scanning.qls \
+        --format=sarif-latest --output="$RUNNER_TEMP/overlay-go.sarif"

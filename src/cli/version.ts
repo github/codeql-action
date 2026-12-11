@@ -4,11 +4,6 @@ import * as semver from "semver";
  * Returns whether the CodeQL CLI version `version` is at least `requiredVersion`, which is expected
  * to be a release version such as `2.27.7`.
  *
- * Nightly builds are versioned as the next release plus build metadata, for example
- * `2.27.7+202612092225`, so a nightly build may not contain all the changes in the release with the
- * same version. A version with build metadata and no pre-release tag is therefore treated as older
- * than the release with the same version, but newer than any earlier release.
- *
  * @throws if `version` isn't a valid semantic version.
  */
 export function isCodeQLVersionAtLeast(
@@ -19,8 +14,12 @@ export function isCodeQLVersionAtLeast(
   if (parsed === null) {
     throw new Error(`Unable to parse CodeQL CLI version '${version}'.`);
   }
+  // For a given CodeQL version `R.M.P`, nightlies are pre-releases which are not guaranteed to
+  // contain all of the features of the final `R.M.P` release. However, we currently tag them
+  // incorrectly and use build metadata instead of pre-release identifiers in their version strings.
+  // Consequently, `semver.gte` does not consider one of our nightlies to predate the full release.
+  // We work around this here so that the ordering works as intended.
   if (parsed.build.length > 0 && parsed.prerelease.length === 0) {
-    // Compare the nightly build as a pre-release of its version.
     return semver.gte(
       `${parsed.major}.${parsed.minor}.${parsed.patch}-0`,
       requiredVersion,

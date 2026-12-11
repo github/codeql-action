@@ -76,8 +76,7 @@ export interface CodeQL {
   getVersion(): Promise<VersionInfo>;
   /**
    * Determines whether the CLI installation represented by this {@link CodeQL} instance
-   * has at least the {@link requiredVersion}. A nightly build counts as older than the release with
-   * the same version, as described for {@link isCodeQLVersionAtLeast}.
+   * has at least the {@link requiredVersion}.
    */
   isVersionAtLeast(requiredVersion: string): Promise<boolean>;
   /**

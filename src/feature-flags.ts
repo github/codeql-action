@@ -28,6 +28,13 @@ const DEFAULT_VERSION_FEATURE_FLAG_PREFIX = "default_codeql_version_";
 const DEFAULT_VERSION_FEATURE_FLAG_SUFFIX = "_enabled";
 
 /**
+ * Minimum CodeQL CLI version for uploading debug artifacts.
+ *
+ * Older CLI versions may retain files containing secrets in the database.
+ */
+export const CODEQL_VERSION_DEBUG_ARTIFACTS = "2.27.7";
+
+/**
  * The first version of the CodeQL Bundle that shipped with zstd-compressed bundles.
  *
  * This is now below the minimum version of CodeQL, but we keep this around because we currently set
@@ -129,6 +136,11 @@ export const featureConfig = {
     defaultValue: false,
     envVar: "CODEQL_ACTION_CSHARP_NEW_CACHE_KEY",
     minimumVersion: undefined,
+  },
+  [Feature.DebugArtifacts]: {
+    defaultValue: true,
+    envVar: "CODEQL_ACTION_DEBUG_ARTIFACTS",
+    minimumVersion: CODEQL_VERSION_DEBUG_ARTIFACTS,
   },
   [Feature.DiffInformedQueries]: {
     defaultValue: true,

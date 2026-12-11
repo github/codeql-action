@@ -3,6 +3,7 @@ import path from "path";
 
 import * as github from "@actions/github";
 
+import type { ActionState } from "./action-common";
 import * as actionsUtil from "./actions-util";
 import { CodeScanning, RiskAssessment } from "./analyses";
 import { getApiClient, getGitHubVersion } from "./api-client";
@@ -370,6 +371,21 @@ export async function tryUploadSarifIfRunFailed(
   }
 }
 
+/** Checks whether debug artifact uploads are enabled. */
+async function isDebugArtifactEnabled(
+  action: ActionState<["Logger", "FeatureFlags"]>,
+  codeql: CodeQL,
+): Promise<boolean> {
+  if (await action.features.getValue(Feature.DebugArtifacts, codeql)) {
+    return true;
+  }
+
+  action.logger.warning(
+    "Skipping producing debug artifacts because this feature has been disabled by GitHub.",
+  );
+  return false;
+}
+
 /**
  * Handles the majority of the `post-init` step logic which, depending on the configuration,
  * mainly involves uploading a SARIF file with information about the failed run, debug
@@ -442,10 +458,12 @@ export async function uploadFailureInfo(
 
   // Upload appropriate Actions artifacts for debugging
   if (config.debugMode && hasConfigKey(config, "dbLocation")) {
-    logger.info(
-      "Debug mode is on. Uploading available database bundles and logs as Actions debugging artifacts...",
-    );
-    await uploadAllAvailableDebugArtifacts(codeql, config, logger);
+    if (await isDebugArtifactEnabled({ logger, features }, codeql)) {
+      logger.info(
+        "Debug mode is on. Uploading available database bundles and logs as Actions debugging artifacts...",
+      );
+      await uploadAllAvailableDebugArtifacts(codeql, config, logger);
+    }
     await printDebugLogs(logger, config);
   }
 

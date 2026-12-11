@@ -80,6 +80,12 @@ export interface CodeQL {
    */
   isVersionAtLeast(requiredVersion: string): Promise<boolean>;
   /**
+   * Determines whether the CLI installation represented by this {@link CodeQL} instance is a
+   * stable release, that is, whether its version is a plain `major.minor.patch` version. Nightly
+   * builds, whose versions have build metadata, aren't stable releases.
+   */
+  isStableRelease(): Promise<boolean>;
+  /**
    * Print version information about CodeQL.
    */
   printVersion(): Promise<void>;
@@ -410,6 +416,14 @@ function resolveFunction<K extends keyof CodeQL, T extends CodeQL[K]>(
 }
 
 /**
+ * Returns whether `version` is the version of a stable CodeQL CLI release, as described for
+ * {@link CodeQL.isStableRelease}.
+ */
+function isStableReleaseVersion(version: string): boolean {
+  return /^\d+\.\d+\.\d+$/.test(version);
+}
+
+/**
  * Creates a stub CodeQL object. Only for use in tests.
  *
  * Accepts a partial object. Any undefined methods will be implemented
@@ -432,6 +446,13 @@ export function createStubCodeQL(partialCodeql: Partial<CodeQL>): CodeQL {
             requiredVersion,
           )
         );
+      },
+    ),
+    isStableRelease: resolveFunction(
+      partialCodeql,
+      "isStableRelease",
+      async function (this: CodeQL) {
+        return isStableReleaseVersion((await this.getVersion()).version);
       },
     ),
     printVersion: resolveFunction(partialCodeql, "printVersion"),
@@ -529,6 +550,9 @@ export async function getCodeQLForCmd(
     },
     async isVersionAtLeast(requiredVersion: string) {
       return semver.gte((await this.getVersion()).version, requiredVersion);
+    },
+    async isStableRelease() {
+      return isStableReleaseVersion((await this.getVersion()).version);
     },
     async printVersion() {
       // Reuse the cached version information rather than invoking the CLI again.

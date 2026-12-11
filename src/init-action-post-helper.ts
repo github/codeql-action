@@ -403,9 +403,7 @@ async function isDebugArtifactEnabled(
     return false;
   }
 
-  // Only plain `major.minor.patch` versions are releases. Treat any other version, such as one with
-  // build metadata, as a nightly build.
-  const isRelease = /^\d+\.\d+\.\d+$/.test((await codeql.getVersion()).version);
+  const isRelease = await codeql.isStableRelease();
   const minimumVersion = isRelease
     ? CODEQL_VERSION_DEBUG_ARTIFACTS
     : CODEQL_NIGHTLY_VERSION_DEBUG_ARTIFACTS;

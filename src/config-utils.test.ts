@@ -1893,8 +1893,7 @@ checkOverlayEnablementMacro.serial(
   {
     configurationError:
       "Cannot build the overlay-base database requested by CODEQL_OVERLAY_DATABASE_MODE " +
-      "because overlay analysis requires a CodeQL CLI release of 2.27.7 or later, " +
-      "or a nightly build of a later version.",
+      "because overlay analysis requires a CodeQL CLI release of 2.27.7 or later.",
   },
 );
 
@@ -1911,8 +1910,7 @@ checkOverlayEnablementMacro.serial(
   {
     configurationError:
       "Cannot build the overlay-base database requested by CODEQL_OVERLAY_DATABASE_MODE " +
-      "because overlay analysis requires a CodeQL CLI release of 2.27.7 or later, " +
-      "or a nightly build of a later version.",
+      "because overlay analysis requires a CodeQL CLI release of 2.27.7 or later.",
   },
 );
 
@@ -1925,8 +1923,7 @@ checkOverlayEnablementMacro.serial(
   {
     configurationError:
       "Cannot build the overlay-base database requested by CODEQL_OVERLAY_DATABASE_MODE " +
-      "because overlay analysis requires a CodeQL CLI release of 2.27.7 or later, " +
-      "or a nightly build of a later version.",
+      "because overlay analysis requires a CodeQL CLI release of 2.27.7 or later.",
   },
 );
 
@@ -1942,8 +1939,7 @@ checkOverlayEnablementMacro.serial(
     disabledReason: OverlayDisabledReason.IncompatibleCodeQl,
     warnings: [
       "Cannot build an overlay-base database because overlay analysis requires a CodeQL CLI " +
-        "release of 2.27.7 or later, or a nightly build of a later version. " +
-        "Falling back to creating a normal full database instead.",
+        "release of 2.27.7 or later. Falling back to creating a normal full database instead.",
     ],
   },
 );
@@ -1961,8 +1957,7 @@ checkOverlayEnablementMacro.serial(
     disabledReason: OverlayDisabledReason.IncompatibleCodeQl,
     warnings: [
       "Cannot build an overlay-base database because overlay analysis requires a CodeQL CLI " +
-        "release of 2.27.7 or later, or a nightly build of a later version. " +
-        "Falling back to creating a normal full database instead.",
+        "release of 2.27.7 or later. Falling back to creating a normal full database instead.",
     ],
   },
 );

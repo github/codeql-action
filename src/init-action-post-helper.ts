@@ -395,7 +395,7 @@ async function isDebugArtifactEnabled(
 
   if (!(await codeql.isVersionAtLeast(CODEQL_VERSION_DEBUG_ARTIFACTS))) {
     action.logger.warning(
-      `Skipping producing debug artifacts because they require a CodeQL CLI release of ${CODEQL_VERSION_DEBUG_ARTIFACTS} or later, or a nightly build of a later version.`,
+      `Skipping producing debug artifacts because they require a CodeQL CLI release of ${CODEQL_VERSION_DEBUG_ARTIFACTS} or later.`,
     );
     return false;
   }

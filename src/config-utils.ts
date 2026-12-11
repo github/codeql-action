@@ -820,9 +820,7 @@ async function validateOverlayDatabaseMode(
   // Check the CodeQL version first, so that an explicitly requested overlay-base database fails here
   // rather than falling back to a full database because of another check.
   if (!(await codeql.isVersionAtLeast(CODEQL_OVERLAY_MINIMUM_VERSION))) {
-    const reason =
-      `overlay analysis requires a CodeQL CLI release of ${CODEQL_OVERLAY_MINIMUM_VERSION} or ` +
-      "later, or a nightly build of a later version";
+    const reason = `overlay analysis requires a CodeQL CLI release of ${CODEQL_OVERLAY_MINIMUM_VERSION} or later`;
     // When the overlay-base mode is set explicitly, the workflow is expected to save the database
     // cluster itself, and older CLI versions may retain secrets in the cluster. So fail rather than
     // fall back to a full database.

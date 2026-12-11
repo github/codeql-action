@@ -164,7 +164,7 @@ for (const version of ["2.27.6", "2.27.7", "2.28.0"]) {
                 {
                   type: "warning",
                   message:
-                    "Skipping producing debug artifacts because they require a CodeQL CLI release of 2.27.7 or later, or a nightly build of a later version.",
+                    "Skipping producing debug artifacts because they require a CodeQL CLI release of 2.27.7 or later.",
                 },
               ],
         );
@@ -217,7 +217,7 @@ for (const { version, shouldUpload } of [
                 {
                   type: "warning",
                   message:
-                    "Skipping producing debug artifacts because they require a CodeQL CLI release of 2.27.7 or later, or a nightly build of a later version.",
+                    "Skipping producing debug artifacts because they require a CodeQL CLI release of 2.27.7 or later.",
                 },
               ],
         );
@@ -303,7 +303,7 @@ test.serial(
           {
             type: "warning",
             message:
-              "Skipping producing debug artifacts because they require a CodeQL CLI release of 2.27.7 or later, or a nightly build of a later version.",
+              "Skipping producing debug artifacts because they require a CodeQL CLI release of 2.27.7 or later.",
           },
         ],
       );

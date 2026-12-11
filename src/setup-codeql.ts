@@ -14,6 +14,7 @@ import {
   isGitHubHostedRunner,
 } from "./actions-util";
 import * as api from "./api-client";
+import { isCodeQLVersionAtLeast } from "./cli/version";
 import {
   CodeQLBundle,
   CodeQLDownloadSource,
@@ -214,12 +215,10 @@ export async function getEnabledVersionsWithOverlayBaseDatabases(
   }
 
   const cachedVersionsSet = new Set(cachedVersions);
-  // Enabled default versions are expected to be stable releases, so they only need to meet the
-  // minimum release version for overlay analysis.
   return defaultCliVersion.enabledVersions.filter(
     (v) =>
       cachedVersionsSet.has(v.cliVersion) &&
-      semver.gte(v.cliVersion, CODEQL_OVERLAY_MINIMUM_VERSION),
+      isCodeQLVersionAtLeast(v.cliVersion, CODEQL_OVERLAY_MINIMUM_VERSION),
   );
 }
 

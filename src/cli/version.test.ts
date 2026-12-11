@@ -29,3 +29,11 @@ test("isCodeQLVersionAtLeast throws for a version that isn't a semantic version"
     message: "Unable to parse CodeQL CLI version '2.27'.",
   });
 });
+
+for (const requiredVersion of ["2.27", "2.27.7-rc.1", "2.27.7+202612092225"]) {
+  test(`isCodeQLVersionAtLeast throws for required version ${requiredVersion}, which isn't a release version`, (t) => {
+    t.throws(() => isCodeQLVersionAtLeast("2.27.7", requiredVersion), {
+      message: `Required CodeQL CLI version '${requiredVersion}' isn't a release version such as '2.27.7'.`,
+    });
+  });
+}

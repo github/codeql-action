@@ -1,15 +1,26 @@
 import * as semver from "semver";
 
 /**
- * Returns whether the CodeQL CLI version `version` is at least `requiredVersion`, which is expected
- * to be a release version such as `2.27.7`.
+ * Returns whether the CodeQL CLI version `version` is at least the release version
+ * `requiredVersion`.
  *
- * @throws if `version` isn't a valid semantic version.
+ * @throws if `version` isn't a valid semantic version, or `requiredVersion` isn't a release version
+ * such as `2.27.7`.
  */
 export function isCodeQLVersionAtLeast(
   version: string,
   requiredVersion: string,
 ): boolean {
+  const parsedRequiredVersion = semver.parse(requiredVersion);
+  if (
+    parsedRequiredVersion === null ||
+    parsedRequiredVersion.prerelease.length > 0 ||
+    parsedRequiredVersion.build.length > 0
+  ) {
+    throw new Error(
+      `Required CodeQL CLI version '${requiredVersion}' isn't a release version such as '2.27.7'.`,
+    );
+  }
   const parsed = semver.parse(version);
   if (parsed === null) {
     throw new Error(`Unable to parse CodeQL CLI version '${version}'.`);
@@ -22,8 +33,8 @@ export function isCodeQLVersionAtLeast(
   if (parsed.build.length > 0 && parsed.prerelease.length === 0) {
     return semver.gte(
       `${parsed.major}.${parsed.minor}.${parsed.patch}-0`,
-      requiredVersion,
+      parsedRequiredVersion,
     );
   }
-  return semver.gte(parsed, requiredVersion);
+  return semver.gte(parsed, parsedRequiredVersion);
 }

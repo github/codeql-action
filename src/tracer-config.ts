@@ -6,7 +6,7 @@ import * as core from "@actions/core";
 import { type CodeQL } from "./codeql";
 import type { ActionConfig } from "./config/action-config";
 import { type Config } from "./config-utils";
-import { EnvVar, ReadOnlyEnv } from "./environment";
+import { EnvVar, getEnv, ReadOnlyEnv } from "./environment";
 import { Logger } from "./logging";
 import { asyncSome, BuildMode, getErrorMessage } from "./util";
 
@@ -70,6 +70,9 @@ export async function shouldEnableIndirectTracing(
  * launched from this build step.
  *
  * However, it will stop tracing for all steps past the current build step.
+ *
+ * On success, exports `DID_END_TRACING` so that later steps don't try to end
+ * tracing again.
  */
 export async function endTracingForCluster(
   codeql: CodeQL,
@@ -107,6 +110,7 @@ export async function endTracingForCluster(
       `Failed to parse file containing end tracing environment variables: ${e}`,
     );
   }
+  getEnv().export(EnvVar.DID_END_TRACING, "true");
 }
 
 async function getTracerConfigForCluster(

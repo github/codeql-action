@@ -1,6 +1,6 @@
 {
-  "bundleVersion": "codeql-bundle-v2.27.6",
-  "cliVersion": "2.27.6",
-  "priorBundleVersion": "codeql-bundle-v2.27.5",
-  "priorCliVersion": "2.27.5"
+  "bundleVersion": "codeql-bundle-v2.27.7",
+  "cliVersion": "2.27.7",
+  "priorBundleVersion": "codeql-bundle-v2.27.6",
+  "priorCliVersion": "2.27.6"
 }

@@ -31,6 +31,8 @@ jobs:
           - javascript
 
     permissions:
+      # We need `actions: read` to read from the Actions API in private repositories.
+      actions: read
       contents: read
       security-events: write
 

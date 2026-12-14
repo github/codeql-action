@@ -4,6 +4,7 @@ import * as path from "path";
 import * as semver from "semver";
 
 import { getApiClient } from "./api-client";
+import type { ReleaseVersion } from "./cli/version";
 import type { CodeQL } from "./codeql";
 import * as defaults from "./defaults.json";
 import { Feature } from "./feature-flags/features";
@@ -87,7 +88,7 @@ export type FeatureConfig = {
    *
    * Prefer using `ToolsFeature`s for future flags.
    */
-  minimumVersion: string | undefined;
+  minimumVersion: ReleaseVersion | undefined;
   /** Required tools feature, if applicable. */
   toolsFeature?: ToolsFeature;
 };

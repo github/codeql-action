@@ -14,7 +14,7 @@ import {
 import * as api from "./api-client";
 import * as outputCache from "./cli/output-cache";
 import type { VersionInfo } from "./cli/types";
-import { isCodeQLVersionAtLeast } from "./cli/version";
+import { isCodeQLVersionAtLeast, type ReleaseVersion } from "./cli/version";
 import { CliError, wrapCliConfigurationError } from "./cli-errors";
 import type { ActionConfig } from "./config/action-config";
 import { appendExtraQueryExclusions, type Config } from "./config-utils";
@@ -81,7 +81,7 @@ export interface CodeQL {
    * Determines whether the CLI installation represented by this {@link CodeQL} instance
    * has at least the {@link requiredVersion}.
    */
-  isVersionAtLeast(requiredVersion: string): Promise<boolean>;
+  isVersionAtLeast(requiredVersion: ReleaseVersion): Promise<boolean>;
   /**
    * Print version information about CodeQL.
    */
@@ -427,7 +427,7 @@ export function createStubCodeQL(partialCodeql: Partial<CodeQL>): CodeQL {
     isVersionAtLeast: resolveFunction(
       partialCodeql,
       "isVersionAtLeast",
-      async function (this: CodeQL, requiredVersion: string) {
+      async function (this: CodeQL, requiredVersion: ReleaseVersion) {
         return isCodeQLVersionAtLeast(
           (await this.getVersion()).version,
           requiredVersion,
@@ -527,7 +527,7 @@ export async function getCodeQLForCmd(
       }
       return result;
     },
-    async isVersionAtLeast(requiredVersion: string) {
+    async isVersionAtLeast(requiredVersion: ReleaseVersion) {
       return isCodeQLVersionAtLeast(
         (await this.getVersion()).version,
         requiredVersion,

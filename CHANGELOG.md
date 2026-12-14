@@ -2,6 +2,12 @@
 
 See the [releases page](https://github.com/github/codeql-action/releases) for the relevant changes to the CodeQL CLI and language packs.
 
+## 3.39.7 - 14 Dec 2026
+
+- This release of the CodeQL Action addresses the [GHSA-r4rr-x8p7-qv2x](https://github.com/github/codeql-action/security/advisories/GHSA-r4rr-x8p7-qv2x) security vulnerability, which allowed registry and external repository tokens provided to the `codeql-action/init` action to be exposed through later job steps, debug artifacts, or the Actions cache under some circumstances. Default Setup will automatically use this version of the CodeQL Action. For custom workflows, we recommend upgrading to this version of the CodeQL Action as soon as possible. See the security advisory for more information.
+- With this version of the CodeQL Action, debug artifacts and overlay analysis (formerly known as improved incremental analysis) are only available if CodeQL CLI 2.27.7, which addresses the corresponding [GHSA-xxjw-29hm-5vc9](https://github.com/github/codeql-cli-binaries/security/advisories/GHSA-xxjw-29hm-5vc9) advisory, or later is used. Default Setup and custom workflows which do not set the `tools` input will automatically use this or a later version. For custom workflows which set the `tools` input, we recommend removing it to allow the CodeQL Action to automatically select the latest release or ensuring that the input is configured so that at least CodeQL CLI 2.27.7 is used.
+- Update default CodeQL bundle version to [2.27.7](https://github.com/github/codeql-action/releases/tag/codeql-bundle-v2.27.7).
+
 ## 3.39.6 - 09 Dec 2026
 
 No user facing changes.

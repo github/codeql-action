@@ -38,6 +38,7 @@ import {
   RecordingLogger,
 } from "./testing-utils";
 import { ToolsDownloadStatusReport } from "./tools-download";
+import * as tracerConfig from "./tracer-config";
 import * as util from "./util";
 
 setupTests(test);
@@ -936,6 +937,30 @@ injectedConfigMacro.serial(
       { uses: "uu" },
       { uses: "vv" },
     ],
+  },
+);
+
+test.serial(
+  "databaseInitCluster saves cleanup state before starting indirect tracing only",
+  async (t) => {
+    await util.withTmpDir(async (tempDir) => {
+      const config = { ...stubConfig, tempDir };
+      const saveState = sinon.stub(tracerConfig, "saveStateForTracerCleanup");
+      const runner = stubToolRunnerConstructor();
+      const codeqlObject = await stubCodeql();
+
+      await codeqlObject.databaseInitCluster(config, "", undefined, undefined);
+      t.true(saveState.calledOnce && saveState.calledBefore(runner));
+
+      saveState.resetHistory();
+      await codeqlObject.databaseInitCluster(
+        { ...config, buildMode: util.BuildMode.None },
+        "",
+        undefined,
+        undefined,
+      );
+      t.false(saveState.called);
+    });
   },
 );
 

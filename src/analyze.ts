@@ -30,7 +30,11 @@ import { Logger, withGroupAsync } from "./logging";
 import { OverlayDatabaseMode } from "./overlay/overlay-database-mode";
 import type * as sarif from "./sarif";
 import { DatabaseCreationTimings, EventReport } from "./status-report";
-import { endTracingForCluster } from "./tracer-config";
+import {
+  deleteTracerEnvironmentFile,
+  deleteTracingScripts,
+  endTracingForCluster,
+} from "./tracer-config";
 import * as util from "./util";
 import { BuildMode } from "./util";
 
@@ -675,13 +679,13 @@ export async function runQueries(
 }
 
 export async function runFinalize(
+  action: ActionState<["Env", "Logger"]>,
   features: FeatureEnablement,
   outputDir: string,
   threadsFlag: string,
   memoryFlag: string,
   codeql: CodeQL,
   config: configUtils.Config,
-  logger: Logger,
 ): Promise<DatabaseCreationTimings> {
   try {
     await fs.promises.rm(outputDir, { force: true, recursive: true });
@@ -692,18 +696,26 @@ export async function runFinalize(
   }
   await fs.promises.mkdir(outputDir, { recursive: true });
 
-  const timings = await finalizeDatabaseCreation(
-    codeql,
-    features,
-    config,
-    threadsFlag,
-    memoryFlag,
-    logger,
-  );
+  let timings: DatabaseCreationTimings;
+  try {
+    timings = await finalizeDatabaseCreation(
+      codeql,
+      features,
+      config,
+      threadsFlag,
+      memoryFlag,
+      action.logger,
+    );
 
-  // If we didn't already end tracing in the autobuild Action, end it now.
-  if (process.env[EnvVar.AUTOBUILD_DID_COMPLETE_SUCCESSFULLY] !== "true") {
-    await endTracingForCluster(codeql, config, logger);
+    // Tracing may already have ended in the autobuild Action or an earlier `analyze`,
+    // for example in a split workflow. Only end tracing once.
+    if (action.env.getOptional(EnvVar.DID_END_TRACING) !== "true") {
+      await endTracingForCluster(action, codeql, config);
+    }
+  } finally {
+    // These files can contain secrets and are no longer needed after finalization.
+    await deleteTracingScripts(action.logger, config.dbLocation);
+    await deleteTracerEnvironmentFile(action.logger, config);
   }
   return timings;
 }

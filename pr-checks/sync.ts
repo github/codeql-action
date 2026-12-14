@@ -609,6 +609,8 @@ function generateJob(
     name: checkSpecification.name,
     if: "github.triggering_actor != 'dependabot[bot]'",
     permissions: {
+      // Needed to read from the Actions API in private repositories.
+      actions: "read",
       contents: "read",
       "security-events": "read",
     },
@@ -857,6 +859,8 @@ function main(): void {
       jobs[checkName] = {
         name: specification.name,
         permissions: {
+          // Needed to read from the Actions API in private repositories.
+          actions: "read",
           contents: "read",
           "security-events": "read",
         },

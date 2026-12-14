@@ -22,8 +22,6 @@ export enum OverlayDisabledReason {
   IncompatibleGit = "incompatible-git",
   /** The runner does not have enough disk space to perform overlay analysis. */
   InsufficientDiskSpace = "insufficient-disk-space",
-  /** The runner does not have enough memory to perform overlay analysis. */
-  InsufficientMemory = "insufficient-memory",
   /** Overlay analysis is not enabled for one or more of the configured languages. */
   LanguageNotEnabled = "language-not-enabled",
   /** The source root is not inside a git repository. */

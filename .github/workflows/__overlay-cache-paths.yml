@@ -46,8 +46,6 @@ jobs:
         include:
           - os: ubuntu-26.04
             version: linked
-          - os: ubuntu-26.04
-            version: nightly-latest
     name: Overlay-base database cache paths
     if: github.triggering_actor != 'dependabot[bot]'
     permissions:

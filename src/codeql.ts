@@ -4,7 +4,6 @@ import * as path from "path";
 import * as core from "@actions/core";
 import * as toolrunner from "@actions/exec/lib/toolrunner";
 import * as yaml from "js-yaml";
-import * as semver from "semver";
 
 import {
   CommandInvocationError,
@@ -15,6 +14,7 @@ import {
 import * as api from "./api-client";
 import * as outputCache from "./cli/output-cache";
 import type { VersionInfo } from "./cli/types";
+import { isCodeQLVersionAtLeast, type ReleaseVersion } from "./cli/version";
 import { CliError, wrapCliConfigurationError } from "./cli-errors";
 import type { ActionConfig } from "./config/action-config";
 import { appendExtraQueryExclusions, type Config } from "./config-utils";
@@ -81,7 +81,7 @@ export interface CodeQL {
    * Determines whether the CLI installation represented by this {@link CodeQL} instance
    * has at least the {@link requiredVersion}.
    */
-  isVersionAtLeast(requiredVersion: string): Promise<boolean>;
+  isVersionAtLeast(requiredVersion: ReleaseVersion): Promise<boolean>;
   /**
    * Print version information about CodeQL.
    */
@@ -427,13 +427,10 @@ export function createStubCodeQL(partialCodeql: Partial<CodeQL>): CodeQL {
     isVersionAtLeast: resolveFunction(
       partialCodeql,
       "isVersionAtLeast",
-      async (requiredVersion) => {
-        return (
-          !!partialCodeql.getVersion &&
-          semver.gte(
-            (await partialCodeql.getVersion()).version,
-            requiredVersion,
-          )
+      async function (this: CodeQL, requiredVersion: ReleaseVersion) {
+        return isCodeQLVersionAtLeast(
+          (await this.getVersion()).version,
+          requiredVersion,
         );
       },
     ),
@@ -441,9 +438,9 @@ export function createStubCodeQL(partialCodeql: Partial<CodeQL>): CodeQL {
     supportsFeature: resolveFunction(
       partialCodeql,
       "supportsFeature",
-      async (feature) =>
-        !!partialCodeql.getVersion &&
-        isSupportedToolsFeature(await partialCodeql.getVersion(), feature),
+      async function (this: CodeQL, feature: ToolsFeature) {
+        return isSupportedToolsFeature(await this.getVersion(), feature);
+      },
     ),
     isTracedLanguage: resolveFunction(partialCodeql, "isTracedLanguage"),
     isScannedLanguage: resolveFunction(partialCodeql, "isScannedLanguage"),
@@ -530,8 +527,11 @@ export async function getCodeQLForCmd(
       }
       return result;
     },
-    async isVersionAtLeast(requiredVersion: string) {
-      return semver.gte((await this.getVersion()).version, requiredVersion);
+    async isVersionAtLeast(requiredVersion: ReleaseVersion) {
+      return isCodeQLVersionAtLeast(
+        (await this.getVersion()).version,
+        requiredVersion,
+      );
     },
     async printVersion() {
       // Reuse the cached version information rather than invoking the CLI again.

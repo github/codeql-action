@@ -17,8 +17,11 @@ env:
   CODEQL_ACTION_TESTING_ENVIRONMENT: codeql-action-pr-checks
 
 permissions:
+  # We need `actions: read` to read from the Actions API in private repositories.
+  actions: read
   contents: read
-  security-events: write # needed to upload the SARIF file
+  # We need `security-events: write` to upload the SARIF file.
+  security-events: write
 
 steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

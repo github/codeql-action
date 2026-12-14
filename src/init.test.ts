@@ -14,6 +14,7 @@ import {
   cleanupDatabaseClusterDirectory,
   getFileCoverageInformationEnabled,
   logFileCoverageOnPrsDeprecationWarning,
+  warnIfCodeQLMayWriteCredentialsToFiles,
 } from "./init";
 import { BuiltInLanguage } from "./languages";
 import {
@@ -21,6 +22,10 @@ import {
   LoggedMessage,
   createTestConfig,
   getRecordingLogger,
+  getTestEnv,
+  initAllState,
+  mockCodeQLVersion,
+  RecordingLogger,
   setupTests,
   makeMacro,
 } from "./testing-utils";
@@ -701,3 +706,60 @@ test.serial(
     t.true(exportEnvVarStub.notCalled);
   },
 );
+
+for (const { version, shouldWarn } of [
+  { version: "2.27.6", shouldWarn: true },
+  // Nightly builds of 2.27.7 may not contain all the changes in the 2.27.7 release.
+  { version: "2.27.7+202612092225", shouldWarn: true },
+  { version: "2.27.7", shouldWarn: false },
+]) {
+  test(`warnIfCodeQLMayWriteCredentialsToFiles ${shouldWarn ? "warns" : "doesn't warn"} for CodeQL CLI ${version}`, async (t) => {
+    const logger = new RecordingLogger();
+
+    await warnIfCodeQLMayWriteCredentialsToFiles(
+      initAllState({ logger }),
+      mockCodeQLVersion(version),
+    );
+
+    t.deepEqual(
+      logger.messages.filter((message) => message.type === "warning"),
+      shouldWarn
+        ? [
+            {
+              type: "warning",
+              message:
+                "CodeQL CLI versions before 2.27.7 may expose credentials to later steps in the job " +
+                "or write them to files on the runner if you use the 'registries' or " +
+                "'external-repository-token' inputs of the 'init' action or set the " +
+                "CODEQL_REGISTRIES_AUTH or CODEQL_EXTERNAL_REPOSITORY_TOKEN environment variables. " +
+                "Update to CodeQL CLI 2.27.7 or later. If you have specified the CLI version using " +
+                "the 'tools' input of the 'init' action, you can remove this input to use the " +
+                "default version. To suppress this warning, set the " +
+                "CODEQL_ACTION_SUPPRESS_GHSA_R4RR_X8P7_QV2X_WARNING environment variable to " +
+                "'true'. For more information, see " +
+                "https://github.com/github/codeql-action/security/advisories/GHSA-r4rr-x8p7-qv2x",
+            },
+          ]
+        : [],
+    );
+  });
+}
+
+test("warnIfCodeQLMayWriteCredentialsToFiles doesn't warn for CodeQL CLI 2.27.6 when the warning is suppressed", async (t) => {
+  const logger = new RecordingLogger();
+
+  await warnIfCodeQLMayWriteCredentialsToFiles(
+    initAllState({
+      logger,
+      env: getTestEnv({
+        [environment.EnvVar.SUPPRESS_GHSA_R4RR_X8P7_QV2X_WARNING]: "true",
+      }),
+    }),
+    mockCodeQLVersion("2.27.6"),
+  );
+
+  t.deepEqual(
+    logger.messages.filter((message) => message.type === "warning"),
+    [],
+  );
+});

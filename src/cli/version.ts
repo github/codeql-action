@@ -4,6 +4,12 @@ import * as semver from "semver";
 export type ReleaseVersion = `${number}.${number}.${number}`;
 
 /**
+ * The first CodeQL CLI version that doesn't write credentials, such as registry and external
+ * repository tokens, to files on the runner, including files in the database cluster.
+ */
+export const CODEQL_VERSION_NO_CREDENTIALS_IN_FILES = "2.27.7";
+
+/**
  * Returns whether the CodeQL CLI version `version` is at least the release version
  * `requiredVersion`.
  *

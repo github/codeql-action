@@ -7,6 +7,7 @@ import type { ActionState } from "./action-common";
 import * as actionsUtil from "./actions-util";
 import { CodeScanning, RiskAssessment } from "./analyses";
 import { getApiClient, getGitHubVersion } from "./api-client";
+import { CODEQL_VERSION_NO_CREDENTIALS_IN_FILES } from "./cli/version";
 import { CodeQL, getCodeQL } from "./codeql";
 import {
   hasConfigKey,
@@ -376,7 +377,7 @@ export async function tryUploadSarifIfRunFailed(
  *
  * Older CLI versions may retain files containing secrets in the database.
  */
-const CODEQL_VERSION_DEBUG_ARTIFACTS = "2.27.7";
+const CODEQL_VERSION_DEBUG_ARTIFACTS = CODEQL_VERSION_NO_CREDENTIALS_IN_FILES;
 
 /**
  * Checks whether debug artifacts should be produced and uploaded, and logs a warning explaining why

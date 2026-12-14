@@ -118,6 +118,12 @@ export enum EnvVar {
   /** Whether to suppress the warning if the current CLI will soon be unsupported. */
   SUPPRESS_DEPRECATED_SOON_WARNING = "CODEQL_ACTION_SUPPRESS_DEPRECATED_SOON_WARNING",
 
+  /**
+   * Whether to suppress the warning that the CodeQL CLI may write credentials to files on the
+   * runner, as described in GHSA-r4rr-x8p7-qv2x.
+   */
+  SUPPRESS_GHSA_R4RR_X8P7_QV2X_WARNING = "CODEQL_ACTION_SUPPRESS_GHSA_R4RR_X8P7_QV2X_WARNING",
+
   /** Used to dictate or persist the temporary directory used by the CodeQL Action. */
   TEMP = "CODEQL_ACTION_TEMP",
 

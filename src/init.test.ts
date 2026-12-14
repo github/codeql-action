@@ -733,8 +733,8 @@ for (const { version, shouldWarn } of [
                 "'external-repository-token' inputs of the 'init' action or set the " +
                 "CODEQL_REGISTRIES_AUTH or CODEQL_EXTERNAL_REPOSITORY_TOKEN environment variables. " +
                 "Update to CodeQL CLI 2.27.7 or later. If you have specified the CLI version using " +
-                "the 'tools' input of the 'init' action or the 'github-codeql-tools' repository " +
-                "property, you can remove it to use the default version. To suppress this warning, set the " +
+                "the 'tools' input of the 'init' action, you can remove this input to use the " +
+                "default version. To suppress this warning, set the " +
                 "CODEQL_ACTION_SUPPRESS_GHSA_R4RR_X8P7_QV2X_WARNING environment variable to " +
                 "'true'. For more information, see " +
                 "https://github.com/github/codeql-action/security/advisories/GHSA-r4rr-x8p7-qv2x",

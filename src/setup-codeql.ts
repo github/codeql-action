@@ -14,7 +14,10 @@ import {
   isGitHubHostedRunner,
 } from "./actions-util";
 import * as api from "./api-client";
-import { isCodeQLVersionAtLeast } from "./cli/version";
+import {
+  CODEQL_VERSION_NO_CREDENTIALS_IN_FILES,
+  isCodeQLVersionAtLeast,
+} from "./cli/version";
 import {
   CodeQLBundle,
   CodeQLDownloadSource,
@@ -37,7 +40,6 @@ import {
 } from "./feature-flags";
 import { BuiltInLanguage } from "./languages";
 import { Logger } from "./logging";
-import { CODEQL_OVERLAY_MINIMUM_VERSION } from "./overlay";
 import { getCodeQlVersionsForOverlayBaseDatabases } from "./overlay/caching";
 import {
   getPerLanguageBundleLanguage,
@@ -218,7 +220,11 @@ export async function getEnabledVersionsWithOverlayBaseDatabases(
   return defaultCliVersion.enabledVersions.filter(
     (v) =>
       cachedVersionsSet.has(v.cliVersion) &&
-      isCodeQLVersionAtLeast(v.cliVersion, CODEQL_OVERLAY_MINIMUM_VERSION),
+      // The Action doesn't use overlay analysis with earlier CLI versions.
+      isCodeQLVersionAtLeast(
+        v.cliVersion,
+        CODEQL_VERSION_NO_CREDENTIALS_IN_FILES,
+      ),
   );
 }
 

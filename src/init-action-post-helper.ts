@@ -7,6 +7,7 @@ import type { ActionState } from "./action-common";
 import * as actionsUtil from "./actions-util";
 import { CodeScanning, RiskAssessment } from "./analyses";
 import { getApiClient, getGitHubVersion } from "./api-client";
+import { CODEQL_VERSION_NO_CREDENTIALS_IN_FILES } from "./cli/version";
 import { CodeQL, getCodeQL } from "./codeql";
 import {
   hasConfigKey,
@@ -372,13 +373,6 @@ export async function tryUploadSarifIfRunFailed(
 }
 
 /**
- * Minimum CodeQL CLI release version for producing debug artifacts.
- *
- * Older CLI versions may retain files containing secrets in the database.
- */
-const CODEQL_VERSION_DEBUG_ARTIFACTS = "2.27.7";
-
-/**
  * Checks whether debug artifacts should be produced and uploaded, and logs a warning explaining why
  * if not.
  */
@@ -393,9 +387,13 @@ async function isDebugArtifactEnabled(
     return false;
   }
 
-  if (!(await codeql.isVersionAtLeast(CODEQL_VERSION_DEBUG_ARTIFACTS))) {
+  // Debug artifacts include the database, and earlier CLI versions may leave files containing
+  // secrets in it.
+  if (
+    !(await codeql.isVersionAtLeast(CODEQL_VERSION_NO_CREDENTIALS_IN_FILES))
+  ) {
     action.logger.warning(
-      `Skipping producing debug artifacts because they require a CodeQL CLI release of ${CODEQL_VERSION_DEBUG_ARTIFACTS} or later.`,
+      `Skipping producing debug artifacts because they require a CodeQL CLI release of ${CODEQL_VERSION_NO_CREDENTIALS_IN_FILES} or later.`,
     );
     return false;
   }

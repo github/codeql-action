@@ -8,14 +8,6 @@ import { getFileOidsUnderPath, getGitRoot } from "../git-utils";
 import { Logger } from "../logging";
 import { getBaseDatabaseOidsFilePath } from "../util";
 
-/**
- * Minimum CodeQL CLI version for overlay analysis.
- *
- * Earlier versions support overlay analysis, but may leave secrets in the database cluster, which
- * the Action caches for overlay-base databases.
- */
-export const CODEQL_OVERLAY_MINIMUM_VERSION = "2.27.7";
-
 // Per-language minimum CLI versions for overlay analysis, based on release
 // validation data.
 export const CODEQL_OVERLAY_MINIMUM_VERSION_CPP = "2.25.0";

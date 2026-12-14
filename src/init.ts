@@ -14,6 +14,7 @@ import {
   isSelfHostedRunner,
 } from "./actions-util";
 import { GitHubApiDetails } from "./api-client";
+import { CODEQL_VERSION_NO_CREDENTIALS_IN_FILES } from "./cli/version";
 import { CodeQL, setupCodeQL } from "./codeql";
 import * as configUtils from "./config-utils";
 import { EnvVar, exportEnvVar } from "./environment";
@@ -412,12 +413,6 @@ export function logFileCoverageOnPrsDeprecationWarning(logger: Logger): void {
   logger.warning(message);
   exportEnvVar(EnvVar.DID_LOG_FILE_COVERAGE_ON_PRS_DEPRECATION, "true");
 }
-
-/**
- * The first CodeQL CLI version that doesn't write credentials, such as those from the `registries`
- * and `external-repository-token` inputs of the `init` action, to files on the runner.
- */
-const CODEQL_VERSION_NO_CREDENTIALS_IN_FILES = "2.27.7";
 
 /**
  * Logs a warning if the CodeQL CLI is older than `CODEQL_VERSION_NO_CREDENTIALS_IN_FILES`, unless

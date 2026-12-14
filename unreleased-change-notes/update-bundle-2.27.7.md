@@ -1,1 +1,0 @@
-- Update default CodeQL bundle version to [2.27.7](https://github.com/github/codeql-action/releases/tag/codeql-bundle-v2.27.7).

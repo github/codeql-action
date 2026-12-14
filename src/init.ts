@@ -430,15 +430,16 @@ export async function warnIfCodeQLMayWriteCredentialsToFiles(
   ) {
     return;
   }
-  action.logger.warning(
-    `CodeQL CLI versions before ${CODEQL_VERSION_NO_CREDENTIALS_IN_FILES} may expose credentials ` +
-      "to later steps in the job or write them to files on the runner if you use the " +
-      "'registries' or 'external-repository-token' inputs of the 'init' action or set the " +
-      "CODEQL_REGISTRIES_AUTH or CODEQL_EXTERNAL_REPOSITORY_TOKEN environment variables. Update " +
-      `to CodeQL CLI ${CODEQL_VERSION_NO_CREDENTIALS_IN_FILES} or later. If you have specified ` +
-      "the CLI version using the 'tools' input of the 'init' action, you can remove this input " +
-      "to use the default version. To suppress this warning, set the " +
-      `${EnvVar.SUPPRESS_GHSA_R4RR_X8P7_QV2X_WARNING} environment variable to 'true'. For more ` +
-      `information, see ${DocUrl.GHSA_R4RR_X8P7_QV2X}`,
-  );
+  action.logger.warning([
+    `CodeQL CLI versions before ${CODEQL_VERSION_NO_CREDENTIALS_IN_FILES} may expose credentials`,
+    "to later steps in the job or write them to files on the runner if you use the 'registries'",
+    "or 'external-repository-token' inputs of the 'init' action or set the CODEQL_REGISTRIES_AUTH",
+    "or CODEQL_EXTERNAL_REPOSITORY_TOKEN environment variables.",
+    `Update to CodeQL CLI ${CODEQL_VERSION_NO_CREDENTIALS_IN_FILES} or later.`,
+    "If you have specified the CLI version using the 'tools' input of the 'init' action, you can",
+    "remove this input to use the default version.",
+    `To suppress this warning, set the ${EnvVar.SUPPRESS_GHSA_R4RR_X8P7_QV2X_WARNING} environment`,
+    "variable to 'true'.",
+    `For more information, see ${DocUrl.GHSA_R4RR_X8P7_QV2X}`,
+  ]);
 }

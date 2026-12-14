@@ -84,7 +84,10 @@ import {
 import { createInitToolsDownloadFields } from "./status-report/tools-download";
 import { ToolsDownloadStatusReport } from "./tools-download";
 import { ToolsFeature } from "./tools-features";
-import { getCombinedTracerConfig } from "./tracer-config";
+import {
+  getCombinedTracerConfig,
+  saveStateForTracerCleanup,
+} from "./tracer-config";
 import {
   checkDiskUsage,
   checkForTimeout,
@@ -744,8 +747,13 @@ async function run(
 
     const tracerConfig = await getCombinedTracerConfig(logger, codeql, config);
     if (tracerConfig !== undefined) {
-      for (const [key, value] of Object.entries(tracerConfig.env)) {
-        actionState.env.export(key, value);
+      // Update the cleanup paths using the tracer configuration; the earlier
+      // prediction covers failures before this configuration is available.
+      saveStateForTracerCleanup(tracerConfig.env, config);
+      for (const [key, value] of tracerConfig.env.entries()) {
+        if (value !== undefined) {
+          actionState.env.export(key, value);
+        }
       }
     }
 

@@ -58,6 +58,15 @@ jobs:
     uses: ./.github/workflows/__go-indirect-tracing-workaround.yml
     with:
       go-version: ${{ inputs.go-version }}
+  go-split-workflow:
+    name: "Go: split workflow with indirect tracing"
+    permissions:
+      actions: read
+      contents: read
+      security-events: read
+    uses: ./.github/workflows/__go-split-workflow.yml
+    with:
+      go-version: ${{ inputs.go-version }}
   go-tracing-autobuilder:
     name: "Go: tracing with autobuilder step"
     permissions:

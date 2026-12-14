@@ -2,7 +2,8 @@ name: "Overlay-base database cache paths"
 description: "Checks that excluded files are not included in the overlay-base database cache, and that the cached database supports overlay analysis"
 versions:
   - linked
-  - nightly-latest
+  # `nightly-latest` can be added once nightly builds are at least CodeQL 2.27.8, which overlay
+  # analysis requires.
 installNode: true
 installGo: true
 steps:

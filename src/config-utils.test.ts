@@ -11,7 +11,6 @@ import * as actionsUtil from "./actions-util";
 import { AnalysisKind, supportedAnalysisKinds } from "./analyses";
 import * as api from "./api-client";
 import { CachingKind } from "./caching-utils";
-import { CODEQL_VERSION_NO_CREDENTIALS_IN_FILES } from "./cli/version";
 import { createStubCodeQL } from "./codeql";
 import { UserConfig } from "./config/db-config";
 import * as file from "./config/file";
@@ -22,6 +21,7 @@ import { RepositoryProperties } from "./feature-flags/properties";
 import * as gitUtils from "./git-utils";
 import { GitVersionInfo } from "./git-utils";
 import { BuiltInLanguage, Language } from "./languages";
+import { CODEQL_OVERLAY_MINIMUM_VERSION } from "./overlay";
 import * as overlayDiagnostics from "./overlay/diagnostics";
 import { OverlayDisabledReason } from "./overlay/diagnostics";
 import { OverlayDatabaseMode } from "./overlay/overlay-database-mode";
@@ -1035,7 +1035,7 @@ const defaultOverlayDatabaseModeTestSetup: OverlayDatabaseModeTestSetup = {
   isDefaultBranch: false,
   buildMode: BuildMode.None,
   languages: [BuiltInLanguage.javascript],
-  codeqlVersion: CODEQL_VERSION_NO_CREDENTIALS_IN_FILES,
+  codeqlVersion: CODEQL_OVERLAY_MINIMUM_VERSION,
   gitRoot: "/some/git/root",
   gitVersion: new GitVersionInfo("2.39.0", "2.39.0"),
   hasSubmodules: false,

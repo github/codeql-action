@@ -20,7 +20,6 @@ import {
 } from "./analyses";
 import * as api from "./api-client";
 import { getCachingKind } from "./caching-utils";
-import { CODEQL_VERSION_NO_CREDENTIALS_IN_FILES } from "./cli/version";
 import { type CodeQL } from "./codeql";
 import {
   type AbortedInitConfig,
@@ -68,6 +67,7 @@ import {
 } from "./git-utils";
 import { BuiltInLanguage, Language } from "./languages";
 import { Logger } from "./logging";
+import { CODEQL_OVERLAY_MINIMUM_VERSION } from "./overlay";
 import {
   addOverlayDisablementDiagnostics,
   OverlayDisabledReason,
@@ -834,16 +834,10 @@ async function validateOverlayDatabaseMode(
     );
     return new Failure(OverlayDisabledReason.IncompatibleBuildMode);
   }
-  // Overlay analysis persists overlay-base databases between runs, for example in the Actions
-  // cache, and earlier CLI versions may leave credentials in the database cluster. This check also
-  // applies in `overlay` mode, so that the Action doesn't build on overlay-base databases created
-  // by these versions.
-  if (
-    !(await codeql.isVersionAtLeast(CODEQL_VERSION_NO_CREDENTIALS_IN_FILES))
-  ) {
+  if (!(await codeql.isVersionAtLeast(CODEQL_OVERLAY_MINIMUM_VERSION))) {
     logger.warning(
       `Cannot build an ${overlayDatabaseMode} database because overlay analysis requires a ` +
-        `CodeQL CLI release of ${CODEQL_VERSION_NO_CREDENTIALS_IN_FILES} or later. ` +
+        `CodeQL CLI release of ${CODEQL_OVERLAY_MINIMUM_VERSION} or later. ` +
         "Falling back to creating a normal full database instead.",
     );
     return new Failure(OverlayDisabledReason.IncompatibleCodeQl);

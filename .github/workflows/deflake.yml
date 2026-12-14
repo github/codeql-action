@@ -42,6 +42,7 @@ on:
       - "PR Check - Go: Custom queries"
       - "PR Check - Go: diagnostic when `file` is not installed"
       - "PR Check - Go: diagnostic when Go is changed after init step"
+      - "PR Check - Go: split workflow with indirect tracing"
       - "PR Check - Go: tracing with autobuilder step"
       - "PR Check - Go: tracing with custom build steps"
       - "PR Check - Go: tracing with legacy workflow"

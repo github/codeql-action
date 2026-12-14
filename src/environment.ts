@@ -46,8 +46,14 @@ export enum EnvVar {
    */
   CODE_SCANNING_REF = "CODE_SCANNING_REF",
 
+  /** Scratch directory used by the CodeQL CLI, including by `codeql database init`. */
+  CODEQL_SCRATCH_DIR = "CODEQL_SCRATCH_DIR",
+
   /** Whether the CodeQL Action has invoked the Go autobuilder. */
   DID_AUTOBUILD_GOLANG = "CODEQL_ACTION_DID_AUTOBUILD_GOLANG",
+
+  /** Whether the `autobuild` or `analyze` Action has successfully ended tracing. */
+  DID_END_TRACING = "CODEQL_ACTION_DID_END_TRACING",
 
   /**
    * Whether the CodeQL Action is using its own deprecated and non-standard way of scanning for

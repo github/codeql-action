@@ -34,7 +34,10 @@ import { OverlayDatabaseMode } from "./overlay/overlay-database-mode";
 import * as setupCodeql from "./setup-codeql";
 import { ToolsDownloadStatusReport } from "./tools-download";
 import { ToolsFeature, isSupportedToolsFeature } from "./tools-features";
-import { shouldEnableIndirectTracing } from "./tracer-config";
+import {
+  saveStateForTracerCleanup,
+  shouldEnableIndirectTracing,
+} from "./tracer-config";
 import * as util from "./util";
 import { BuildMode, CleanupLevel } from "./util";
 
@@ -559,6 +562,12 @@ export async function getCodeQLForCmd(
         (language) => `--language=${language}`,
       );
       if (await shouldEnableIndirectTracing(codeql, config)) {
+        // Indirect tracing can create files containing credentials. Record their paths before
+        // `codeql database init` so the init post step can delete the files even if the command fails.
+        // Otherwise, later steps in this job or later jobs on the same self-hosted runner
+        // could read those credentials.
+        saveStateForTracerCleanup(env, config);
+
         extraArgs.push("--begin-tracing");
         extraArgs.push(...(await getTrapCachingExtractorConfigArgs(config)));
         extraArgs.push(`--trace-process-name=${processName}`);

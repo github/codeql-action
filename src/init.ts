@@ -17,6 +17,7 @@ import { GitHubApiDetails } from "./api-client";
 import { CODEQL_VERSION_NO_CREDENTIALS_IN_FILES } from "./cli/version";
 import { CodeQL, setupCodeQL } from "./codeql";
 import * as configUtils from "./config-utils";
+import { DocUrl } from "./doc-url";
 import { EnvVar, exportEnvVar } from "./environment";
 import {
   CodeQLDefaultVersionInfo,
@@ -438,7 +439,6 @@ export async function warnIfCodeQLMayWriteCredentialsToFiles(
       "the CLI version using the 'tools' input of the 'init' action, you can remove this input " +
       "to use the default version. To suppress this warning, set the " +
       `${EnvVar.SUPPRESS_GHSA_R4RR_X8P7_QV2X_WARNING} environment variable to 'true'. For more ` +
-      "information, see " +
-      "https://github.com/github/codeql-action/security/advisories/GHSA-r4rr-x8p7-qv2x",
+      `information, see ${DocUrl.GHSA_R4RR_X8P7_QV2X}`,
   );
 }

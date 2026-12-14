@@ -60,6 +60,7 @@ import {
   initCodeQL,
   initConfig,
   runDatabaseInitCluster,
+  warnIfCodeQLMayWriteCredentialsToFiles,
 } from "./init";
 import { JavaEnvVars, BuiltInLanguage } from "./languages";
 import { checkRunnerSupportsTracedAnalysis } from "./languages/traced";
@@ -356,6 +357,8 @@ async function run(
     // Check the workflow for problems. If there are any problems, they are reported
     // to the workflow log. No exceptions are thrown.
     await checkWorkflow(logger, codeql);
+
+    await warnIfCodeQLMayWriteCredentialsToFiles(actionState, codeql);
 
     // Set CODEQL_ENABLE_EXPERIMENTAL_FEATURES for Rust if the CLI is older than 2.22.1.
     // We need to set this environment variable before initializing the config, otherwise Rust

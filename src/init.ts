@@ -412,3 +412,32 @@ export function logFileCoverageOnPrsDeprecationWarning(logger: Logger): void {
   logger.warning(message);
   exportEnvVar(EnvVar.DID_LOG_FILE_COVERAGE_ON_PRS_DEPRECATION, "true");
 }
+
+/**
+ * The first CodeQL CLI version that doesn't write credentials, such as those from the `registries`
+ * and `external-repository-token` inputs of the `init` action, to files on the runner.
+ */
+const CODEQL_VERSION_NO_CREDENTIALS_IN_FILES = "2.27.7";
+
+/**
+ * Logs a warning if the CodeQL CLI is older than `CODEQL_VERSION_NO_CREDENTIALS_IN_FILES`.
+ */
+export async function warnIfCodeQLMayWriteCredentialsToFiles(
+  action: ActionState<["Logger"]>,
+  codeql: CodeQL,
+): Promise<void> {
+  if (await codeql.isVersionAtLeast(CODEQL_VERSION_NO_CREDENTIALS_IN_FILES)) {
+    return;
+  }
+  action.logger.warning(
+    `CodeQL CLI versions before ${CODEQL_VERSION_NO_CREDENTIALS_IN_FILES} may expose credentials ` +
+      "to later steps in the job or write them to files on the runner if you use the " +
+      "'registries' or 'external-repository-token' inputs of the 'init' action or set the " +
+      "CODEQL_REGISTRIES_AUTH or CODEQL_EXTERNAL_REPOSITORY_TOKEN environment variables. Update " +
+      `to CodeQL CLI ${CODEQL_VERSION_NO_CREDENTIALS_IN_FILES} or later. If you have specified ` +
+      "the CLI version using the 'tools' input of the 'init' action or the " +
+      "'github-codeql-tools' repository property, you can remove it to use the default version. " +
+      "For more information, see " +
+      "https://github.com/github/codeql-action/security/advisories/GHSA-r4rr-x8p7-qv2x",
+  );
+}

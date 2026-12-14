@@ -2,8 +2,7 @@ name: "Overlay database init fallback"
 description: "Tests that overlay init action succeeds with non-overlay packs"
 versions:
   - linked
-  # `nightly-latest` can be added once nightly builds are at least CodeQL 2.27.8, which overlay
-  # analysis requires.
+  - nightly-latest
 steps:
   - uses: ./../action/init
     with:

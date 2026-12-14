@@ -420,13 +420,18 @@ export function logFileCoverageOnPrsDeprecationWarning(logger: Logger): void {
 const CODEQL_VERSION_NO_CREDENTIALS_IN_FILES = "2.27.7";
 
 /**
- * Logs a warning if the CodeQL CLI is older than `CODEQL_VERSION_NO_CREDENTIALS_IN_FILES`.
+ * Logs a warning if the CodeQL CLI is older than `CODEQL_VERSION_NO_CREDENTIALS_IN_FILES`, unless
+ * the `CODEQL_ACTION_SUPPRESS_GHSA_R4RR_X8P7_QV2X_WARNING` environment variable is set to `true`.
  */
 export async function warnIfCodeQLMayWriteCredentialsToFiles(
-  action: ActionState<["Logger"]>,
+  action: ActionState<["Logger", "ReadOnlyEnv"]>,
   codeql: CodeQL,
 ): Promise<void> {
-  if (await codeql.isVersionAtLeast(CODEQL_VERSION_NO_CREDENTIALS_IN_FILES)) {
+  if (
+    action.env.getOptional(EnvVar.SUPPRESS_GHSA_R4RR_X8P7_QV2X_WARNING) ===
+      "true" ||
+    (await codeql.isVersionAtLeast(CODEQL_VERSION_NO_CREDENTIALS_IN_FILES))
+  ) {
     return;
   }
   action.logger.warning(
@@ -437,7 +442,9 @@ export async function warnIfCodeQLMayWriteCredentialsToFiles(
       `to CodeQL CLI ${CODEQL_VERSION_NO_CREDENTIALS_IN_FILES} or later. If you have specified ` +
       "the CLI version using the 'tools' input of the 'init' action or the " +
       "'github-codeql-tools' repository property, you can remove it to use the default version. " +
-      "For more information, see " +
+      "To suppress this warning, set the " +
+      `${EnvVar.SUPPRESS_GHSA_R4RR_X8P7_QV2X_WARNING} environment variable to 'true'. For more ` +
+      "information, see " +
       "https://github.com/github/codeql-action/security/advisories/GHSA-r4rr-x8p7-qv2x",
   );
 }

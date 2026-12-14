@@ -22,6 +22,7 @@ import {
   LoggedMessage,
   createTestConfig,
   getRecordingLogger,
+  getTestEnv,
   initAllState,
   mockCodeQLVersion,
   RecordingLogger,
@@ -733,7 +734,9 @@ for (const { version, shouldWarn } of [
                 "CODEQL_REGISTRIES_AUTH or CODEQL_EXTERNAL_REPOSITORY_TOKEN environment variables. " +
                 "Update to CodeQL CLI 2.27.7 or later. If you have specified the CLI version using " +
                 "the 'tools' input of the 'init' action or the 'github-codeql-tools' repository " +
-                "property, you can remove it to use the default version. For more information, see " +
+                "property, you can remove it to use the default version. To suppress this warning, set the " +
+                "CODEQL_ACTION_SUPPRESS_GHSA_R4RR_X8P7_QV2X_WARNING environment variable to " +
+                "'true'. For more information, see " +
                 "https://github.com/github/codeql-action/security/advisories/GHSA-r4rr-x8p7-qv2x",
             },
           ]
@@ -741,3 +744,22 @@ for (const { version, shouldWarn } of [
     );
   });
 }
+
+test("warnIfCodeQLMayWriteCredentialsToFiles doesn't warn for CodeQL CLI 2.27.6 when the warning is suppressed", async (t) => {
+  const logger = new RecordingLogger();
+
+  await warnIfCodeQLMayWriteCredentialsToFiles(
+    initAllState({
+      logger,
+      env: getTestEnv({
+        [environment.EnvVar.SUPPRESS_GHSA_R4RR_X8P7_QV2X_WARNING]: "true",
+      }),
+    }),
+    mockCodeQLVersion("2.27.6"),
+  );
+
+  t.deepEqual(
+    logger.messages.filter((message) => message.type === "warning"),
+    [],
+  );
+});

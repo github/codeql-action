@@ -3,12 +3,22 @@ import * as path from "path";
 
 import * as actionsUtil from "../actions-util";
 import { getOptionalInput, getTemporaryDirectory } from "../actions-util";
+import { CODEQL_VERSION_NO_CREDENTIALS_IN_FILES } from "../cli/version";
 import { type Config } from "../config-utils";
 import { getFileOidsUnderPath, getGitRoot } from "../git-utils";
 import { Logger } from "../logging";
 import { getBaseDatabaseOidsFilePath } from "../util";
 
-export const CODEQL_OVERLAY_MINIMUM_VERSION = "2.23.8";
+/**
+ * Minimum CodeQL CLI version for overlay analysis.
+ *
+ * Overlay analysis persists overlay-base databases between runs, for example in the Actions cache,
+ * and earlier CLI versions may leave credentials in the database cluster. The minimum applies to
+ * `overlay` mode too, so that the Action doesn't build on overlay-base databases created by these
+ * versions.
+ */
+export const CODEQL_OVERLAY_MINIMUM_VERSION =
+  CODEQL_VERSION_NO_CREDENTIALS_IN_FILES;
 
 // Per-language minimum CLI versions for overlay analysis, based on release
 // validation data.

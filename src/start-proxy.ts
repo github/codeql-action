@@ -7,6 +7,7 @@ import {
   getAuthorizationHeaderFor,
   getGitHubVersion,
   GitHubApiDetails,
+  wrapApiConfigurationError,
 } from "./api-client";
 import * as artifactScanner from "./artifact-scanner";
 import * as defaults from "./defaults.json";
@@ -338,10 +339,15 @@ export async function downloadProxy(
       },
     );
   } catch (error) {
+    const wrapped = wrapApiConfigurationError(error);
     logger.error(
-      `Failed to download proxy archive from ${url}: ${getErrorMessage(error)}`,
+      `Failed to download proxy archive from ${url}: ${getErrorMessage(wrapped)}`,
     );
-    throw new StartProxyError(StartProxyErrorType.DownloadFailed);
+
+    throw new StartProxyError(
+      StartProxyErrorType.DownloadFailed,
+      wrapped instanceof ConfigurationError,
+    );
   }
 }
 

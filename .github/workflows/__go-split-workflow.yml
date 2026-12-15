@@ -1,0 +1,111 @@
+# Warning: This file is generated automatically, and should not be modified.
+# Instead, please modify the template in the pr-checks directory and run:
+#     pr-checks/sync.sh
+# to regenerate this file.
+
+name: "PR Check - Go: split workflow with indirect tracing"
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  GO111MODULE: auto
+on:
+  push:
+    branches:
+      - main
+      - releases/v*
+  pull_request: {}
+  merge_group:
+    types:
+      - checks_requested
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+    inputs:
+      go-version:
+        type: string
+        description: The version of Go to install
+        required: false
+        default: ">=1.21.0"
+  workflow_call:
+    inputs:
+      go-version:
+        type: string
+        description: The version of Go to install
+        required: false
+        default: ">=1.21.0"
+defaults:
+  run:
+    shell: bash
+concurrency:
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || false }}
+  group: go-split-workflow-${{github.ref}}-${{inputs.go-version}}
+jobs:
+  go-split-workflow:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-26.04
+            version: default
+    name: "Go: split workflow with indirect tracing"
+    if: github.triggering_actor != 'dependabot[bot]'
+    permissions:
+      actions: read
+      contents: read
+      security-events: read
+    timeout-minutes: 45
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ inputs.go-version || '>=1.21.0' }}
+          cache: false
+      - name: Prepare test
+        id: prepare-test
+        uses: ./.github/actions/prepare-test
+        with:
+          version: ${{ matrix.version }}
+          use-all-platform-bundle: "false"
+          setup-kotlin: "true"
+      - uses: ./../action/init
+        with:
+          languages: go
+          build-mode: manual
+          db-location: ${{ runner.temp }}/go-split-db
+          tools: ${{ steps.prepare-test.outputs.tools-url }}
+      - name: Build with indirect tracing
+        run: |
+          if [[ ! -f "$RUNNER_TEMP/go-split-db/temp/tracingEnvironment/end-tracing.json" ]]; then
+            echo "Expected indirect tracing to be enabled, but end-tracing.json was not found."
+            exit 1
+          fi
+          go build main.go
+      - uses: ./../action/analyze
+        with:
+          skip-queries: true
+          upload-database: false
+          output: ${{ runner.temp }}/go-split-results
+      - name: Verify teardown and skipped queries
+        run: |
+          if [[ -e "$RUNNER_TEMP/go-split-db/temp/tracingEnvironment/end-tracing.json" ]]; then
+            echo "Expected the first analyze step to end tracing and delete end-tracing.json."
+            exit 1
+          fi
+          if [[ -e "$RUNNER_TEMP/go-split-results/go.sarif" ]]; then
+            echo "Expected no SARIF output after skipping query execution."
+            exit 1
+          fi
+      - uses: ./../action/analyze
+        with:
+          upload-database: false
+          output: ${{ runner.temp }}/go-split-results
+      - name: Verify query results were produced
+        run: |
+          if ! jq -e '.runs | length > 0' "$RUNNER_TEMP/go-split-results/go.sarif"; then
+            echo "Expected the second analyze step to produce Go SARIF results."
+            exit 1
+          fi
+    env:
+      CODEQL_ACTION_TEST_MODE: true

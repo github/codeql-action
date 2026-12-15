@@ -43,6 +43,10 @@ import {
   JobStatus,
   supportsCancelledJobStatus,
 } from "./status-report";
+import {
+  deleteTracerEnvironmentFile,
+  deleteTracingScripts,
+} from "./tracer-config";
 import { checkDiskUsage, checkGitHubVersionInRange, wrapError } from "./util";
 
 interface InitPostStatusReport
@@ -56,6 +60,10 @@ async function run(action: ActionState<["Base", "Logger", "Env"]>) {
   // To capture errors appropriately, keep as much code within the try-catch as
   // possible, and only use safe functions outside.
   const logger = action.logger;
+
+  // These files can contain secrets and may remain if analysis never reached its cleanup.
+  await deleteTracingScripts(logger);
+  await deleteTracerEnvironmentFile(logger);
 
   let actionsJobStatus: string | undefined;
   let config: Config | AbortedInitConfig | undefined;

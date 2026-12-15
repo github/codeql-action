@@ -11,6 +11,8 @@ versions:
   - nightly-latest
 
 permissions:
+  # We need `actions: read` to read from the Actions API in private repositories.
+  actions: read
   contents: read
   packages: read
 

@@ -41,7 +41,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          gh pr edit --repo github/codeql-action "$PR_NUMBER" \
+          gh pr edit --repo "$GITHUB_REPOSITORY" "$PR_NUMBER" \
             --remove-label "Rebuild"
 
       - name: Configure git
@@ -139,4 +139,4 @@ jobs:
         run: |
           echo "Pushed a commit to rebuild the Action." \
             "Please approve running the PR checks." |
-            gh pr comment --body-file - --repo github/codeql-action "$PR_NUMBER"
+            gh pr comment --body-file - --repo "$GITHUB_REPOSITORY" "$PR_NUMBER"

@@ -46,8 +46,14 @@ export enum EnvVar {
    */
   CODE_SCANNING_REF = "CODE_SCANNING_REF",
 
+  /** Scratch directory used by the CodeQL CLI, including by `codeql database init`. */
+  CODEQL_SCRATCH_DIR = "CODEQL_SCRATCH_DIR",
+
   /** Whether the CodeQL Action has invoked the Go autobuilder. */
   DID_AUTOBUILD_GOLANG = "CODEQL_ACTION_DID_AUTOBUILD_GOLANG",
+
+  /** Whether the `autobuild` or `analyze` Action has successfully ended tracing. */
+  DID_END_TRACING = "CODEQL_ACTION_DID_END_TRACING",
 
   /**
    * Whether the CodeQL Action is using its own deprecated and non-standard way of scanning for
@@ -111,6 +117,12 @@ export enum EnvVar {
 
   /** Whether to suppress the warning if the current CLI will soon be unsupported. */
   SUPPRESS_DEPRECATED_SOON_WARNING = "CODEQL_ACTION_SUPPRESS_DEPRECATED_SOON_WARNING",
+
+  /**
+   * Whether to suppress the warning that the CodeQL CLI may write credentials to files on the
+   * runner, as described in GHSA-r4rr-x8p7-qv2x.
+   */
+  SUPPRESS_GHSA_R4RR_X8P7_QV2X_WARNING = "CODEQL_ACTION_SUPPRESS_GHSA_R4RR_X8P7_QV2X_WARNING",
 
   /** Used to dictate or persist the temporary directory used by the CodeQL Action. */
   TEMP = "CODEQL_ACTION_TEMP",

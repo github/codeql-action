@@ -15,6 +15,7 @@ export enum BuiltInLanguage {
   ruby = "ruby",
   rust = "rust",
   swift = "swift",
+  unified = "unified",
 }
 
 /** Java-specific environment variable names that we may care about. */

@@ -9,7 +9,8 @@
     "python",
     "ruby",
     "rust",
-    "swift"
+    "swift",
+    "unified"
   ],
   "aliases": {
     "c": "cpp",

@@ -72,6 +72,7 @@ export const LANGUAGE_TO_REGISTRY_TYPE: Required<RegistryMapping> = {
   ruby: [],
   rust: [],
   swift: [],
+  unified: [],
   go: ["goproxy_server", "git_source"],
 } as const;
 

@@ -21,6 +21,11 @@ export enum Feature {
   CppDependencyInstallation = "cpp_dependency_installation_enabled",
   CsharpCacheBuildModeNone = "csharp_cache_bmn",
   CsharpNewCacheKey = "csharp_new_cache_key",
+  /**
+   * Controls whether debug mode produces and uploads debug artifacts in the `init` post step.
+   * Debug artifacts also require a minimum CodeQL CLI version; see `isDebugArtifactEnabled`.
+   */
+  DebugArtifacts = "debug_artifacts",
   DiffInformedQueries = "diff_informed_queries",
   DisableCsharpBuildless = "disable_csharp_buildless",
   DisableJavaBuildlessEnabled = "disable_java_buildless_enabled",
@@ -34,7 +39,7 @@ export enum Feature {
   ForceNightly = "force_nightly",
   IgnoreGeneratedFiles = "ignore_generated_files",
   JavaNetworkDebugging = "java_network_debugging",
-  OverlayAnalysis = "overlay_analysis",
+  OverlayAnalysis = "overlay_analysis_v2",
   OverlayAnalysisCodeScanningCpp = "overlay_analysis_code_scanning_cpp",
   OverlayAnalysisCodeScanningCsharp = "overlay_analysis_code_scanning_csharp",
   OverlayAnalysisCodeScanningGo = "overlay_analysis_code_scanning_go",

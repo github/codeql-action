@@ -74,6 +74,7 @@ jobs:
     name: Per-language bundles
     if: github.triggering_actor != 'dependabot[bot]'
     permissions:
+      actions: read
       contents: read
       security-events: read
     timeout-minutes: 45

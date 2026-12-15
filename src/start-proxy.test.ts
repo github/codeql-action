@@ -30,7 +30,7 @@ import {
   setupTests,
   withRecordingLoggerAsync,
 } from "./testing-utils";
-import { GitHubVariant, GitHubVersion, withTmpDir } from "./util";
+import { GitHubVariant, GitHubVersion, HTTPError, withTmpDir } from "./util";
 
 setupTests(test);
 
@@ -805,48 +805,22 @@ test.serial("getDownloadUrl returns matching release asset", async (t) => {
   });
 });
 
-test.serial(
-  "getSafeErrorMessage - returns actual message for `StartProxyError`",
-  (t) => {
-    const error = new startProxyExports.StartProxyError(
-      startProxyExports.StartProxyErrorType.DownloadFailed,
-    );
-    t.is(
-      startProxyExports.getSafeErrorMessage(error),
-      startProxyExports.getStartProxyErrorMessage(error.errorType),
-    );
-  },
-);
-
-test.serial(
-  "getSafeErrorMessage - does not return message for arbitrary errors",
-  (t) => {
-    const error = new Error(
-      startProxyExports.getStartProxyErrorMessage(
-        startProxyExports.StartProxyErrorType.DownloadFailed,
-      ),
-    );
-
-    const message = startProxyExports.getSafeErrorMessage(error);
-
-    t.not(message, error.message);
-    t.assert(message.startsWith("Error from start-proxy Action omitted"));
-    t.assert(message.includes(error.name));
-  },
-);
-
 const wrapFailureTest = makeMacro({
   exec: async (
     t: ExecutionContext<unknown>,
     setup: () => void,
     fn: (logger: Logger) => Promise<void>,
+    expectations: { isConfigurationError: boolean } = {
+      isConfigurationError: false,
+    },
   ) => {
     await withRecordingLoggerAsync(async (logger) => {
       setup();
 
-      await t.throwsAsync(fn(logger), {
+      const error = await t.throwsAsync(fn(logger), {
         instanceOf: startProxyExports.StartProxyError,
       });
+      t.is(error.isConfigurationError, expectations.isConfigurationError);
     });
   },
   title: (providedTitle) => `${providedTitle} - wraps errors on failure`,
@@ -873,6 +847,21 @@ wrapFailureTest.serial(
   },
   async (logger) => {
     await startProxyExports.downloadProxy(logger, "url", undefined);
+  },
+);
+
+wrapFailureTest.serial(
+  "downloadProxy - rate limit",
+  () => {
+    sinon
+      .stub(toolcache, "downloadTool")
+      .throws(new HTTPError("Rate limit exceeded", 429));
+  },
+  async (logger) => {
+    await startProxyExports.downloadProxy(logger, "url", undefined);
+  },
+  {
+    isConfigurationError: true,
   },
 );
 

@@ -4,12 +4,12 @@ import * as path from "path";
 import * as semver from "semver";
 
 import { getApiClient } from "./api-client";
+import type { ReleaseVersion } from "./cli/version";
 import type { CodeQL } from "./codeql";
 import * as defaults from "./defaults.json";
 import { Feature } from "./feature-flags/features";
 import { Logger } from "./logging";
 import {
-  CODEQL_OVERLAY_MINIMUM_VERSION,
   CODEQL_OVERLAY_MINIMUM_VERSION_CPP,
   CODEQL_OVERLAY_MINIMUM_VERSION_CSHARP,
   CODEQL_OVERLAY_MINIMUM_VERSION_GO,
@@ -88,7 +88,7 @@ export type FeatureConfig = {
    *
    * Prefer using `ToolsFeature`s for future flags.
    */
-  minimumVersion: string | undefined;
+  minimumVersion: ReleaseVersion | undefined;
   /** Required tools feature, if applicable. */
   toolsFeature?: ToolsFeature;
 };
@@ -128,6 +128,13 @@ export const featureConfig = {
   [Feature.CsharpNewCacheKey]: {
     defaultValue: false,
     envVar: "CODEQL_ACTION_CSHARP_NEW_CACHE_KEY",
+    minimumVersion: undefined,
+  },
+  [Feature.DebugArtifacts]: {
+    defaultValue: true,
+    envVar: "CODEQL_ACTION_DEBUG_ARTIFACTS",
+    // The minimum CLI version for debug artifacts is checked in `isDebugArtifactEnabled` instead, so
+    // that the warning it logs says whether the CLI is too old or the feature is disabled.
     minimumVersion: undefined,
   },
   [Feature.DiffInformedQueries]: {
@@ -181,7 +188,9 @@ export const featureConfig = {
   [Feature.OverlayAnalysis]: {
     defaultValue: false,
     envVar: "CODEQL_ACTION_OVERLAY_ANALYSIS",
-    minimumVersion: CODEQL_OVERLAY_MINIMUM_VERSION,
+    // The minimum CLI version for overlay analysis is checked in `validateOverlayDatabaseMode`
+    // instead, which logs a warning if the CLI is too old.
+    minimumVersion: undefined,
   },
   // Per-language overlay feature flags. Each has minimumVersion set to the
   // minimum CLI version that supports overlay analysis for that language.

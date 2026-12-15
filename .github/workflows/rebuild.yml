@@ -30,7 +30,7 @@ jobs:
           ref: ${{ env.HEAD_REF }}
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: "npm"
@@ -41,7 +41,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          gh pr edit --repo github/codeql-action "$PR_NUMBER" \
+          gh pr edit --repo "$GITHUB_REPOSITORY" "$PR_NUMBER" \
             --remove-label "Rebuild"
 
       - name: Configure git
@@ -139,4 +139,4 @@ jobs:
         run: |
           echo "Pushed a commit to rebuild the Action." \
             "Please approve running the PR checks." |
-            gh pr comment --body-file - --repo github/codeql-action "$PR_NUMBER"
+            gh pr comment --body-file - --repo "$GITHUB_REPOSITORY" "$PR_NUMBER"

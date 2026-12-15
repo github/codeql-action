@@ -25,8 +25,15 @@ defaults:
 jobs:
   merge-back:
     runs-on: ubuntu-26.04
-    environment: Automation
-    if: github.repository == 'github/codeql-action'
+    # Only use the Automation app in github/codeql-action. Other repositories use `GITHUB_TOKEN`,
+    # which can only write to the repository the workflow runs in.
+    environment: ${{ github.repository == 'github/codeql-action' && 'Automation' || '' }}
+    # Don't make releases from forks or other copies of the repository unless they opt in. Manual
+    # dispatches can run on any branch, so also check that this is a release branch.
+    if: >-
+      (github.repository == 'github/codeql-action' ||
+      vars.CODEQL_ACTION_ENABLE_RELEASE_WORKFLOWS == 'true') &&
+      startsWith(github.ref, 'refs/heads/releases/v')
     env:
       BASE_BRANCH: "${{ github.event.inputs.baseBranch || 'main' }}"
       HEAD_BRANCH: "${{ github.head_ref || github.ref }}"
@@ -47,7 +54,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # ensure we have all tags and can push commits
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: "npm"
@@ -134,6 +141,7 @@ jobs:
           echo "::endgroup::"
 
       - name: Generate token
+        if: github.repository == 'github/codeql-action'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token
         with:
@@ -145,7 +153,7 @@ jobs:
         env:
           PARTIAL_CHANGELOG: "${{ runner.temp }}/partial_changelog.md"
           VERSION: "${{ steps.getVersion.outputs.version }}"
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
         run: |
           # Do not mark this release as latest. The most recent CLI release must be marked as latest.
           gh release create \

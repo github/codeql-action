@@ -21,6 +21,7 @@ import {
   exportEnvVar,
   getEnv,
   type ReadOnlyEnv,
+  ActionsEnvVars,
 } from "./environment";
 import { ConfigurationError, getErrorMessage, wrapError } from "./errors";
 import { GitHubVariant, type GitHubVersion } from "./github";
@@ -797,14 +798,17 @@ export async function checkForTimeout() {
  *
  * @returns true iff the runner looks like it is hosted by GitHub
  */
-export function looksLikeHostedRunner() {
+export function looksLikeHostedRunner(env: ReadOnlyEnv) {
+  const runnerName = env.getOptional(ActionsEnvVars.RUNNER_NAME);
   return (
     // Name of the runner on hosted Windows runners
-    process.env["RUNNER_NAME"]?.includes("Hosted Agent") ||
+    runnerName?.includes("Hosted Agent") ||
     // Name of the runner on hosted POSIX runners
-    process.env["RUNNER_NAME"]?.includes("GitHub Actions") ||
+    runnerName?.includes("GitHub Actions") ||
     // Segment of the path to the tool cache on all hosted runners
-    process.env["RUNNER_TOOL_CACHE"]?.includes("hostedtoolcache")
+    env
+      .getOptional(ActionsEnvVars.RUNNER_TOOL_CACHE)
+      ?.includes("hostedtoolcache")
   );
 }
 

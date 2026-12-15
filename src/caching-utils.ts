@@ -2,7 +2,8 @@ import * as crypto from "crypto";
 
 import * as core from "@actions/core";
 
-import { getOptionalInput, isDefaultSetup } from "./actions-util";
+import type { ActionState } from "./action-common";
+import { isDefaultSetup } from "./actions-util";
 import { EnvVar } from "./environment";
 import { Logger } from "./logging";
 import { looksLikeHostedRunner, tryGetFolderBytes } from "./util";
@@ -101,18 +102,20 @@ export function createCacheKeyHash(components: Record<string, any>): string {
 }
 
 /** Determines whether dependency caching is enabled. */
-export function getDependencyCachingEnabled(): CachingKind {
+export function getDependencyCachingEnabled(
+  action: ActionState<["ReadOnlyEnv", "Actions"]>,
+): CachingKind {
   // If the workflow specified something always respect that
   const dependencyCaching =
-    getOptionalInput("dependency-caching") ||
-    process.env[EnvVar.DEPENDENCY_CACHING];
+    action.actions.getOptionalInput("dependency-caching") ||
+    action.env.getOptional(EnvVar.DEPENDENCY_CACHING);
   if (dependencyCaching !== undefined) return getCachingKind(dependencyCaching);
 
   // On self-hosted runners which may have dependencies installed centrally, disable caching by default
-  if (!looksLikeHostedRunner()) return CachingKind.None;
+  if (!looksLikeHostedRunner(action.env)) return CachingKind.None;
 
   // Disable in advanced workflows by default.
-  if (!isDefaultSetup()) return CachingKind.None;
+  if (!isDefaultSetup(action.env)) return CachingKind.None;
 
   // On hosted runners, disable dependency caching by default.
   // TODO: Review later whether we can enable this by default.

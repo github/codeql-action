@@ -392,7 +392,7 @@ async function run(
       configFile,
       dbLocation: getOptionalInput("db-location"),
       configInput,
-      dependencyCachingEnabled: getDependencyCachingEnabled(),
+      dependencyCachingEnabled: getDependencyCachingEnabled(actionState),
       // Debug mode is enabled if:
       // - The `init` Action is passed `debug: true`.
       // - Actions step debugging is enabled (e.g. by [enabling debug logging for a rerun](https://docs.github.com/en/actions/managing-workflow-runs/re-running-workflows-and-jobs#re-running-all-the-jobs-in-a-workflow),

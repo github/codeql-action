@@ -2,6 +2,10 @@
 
 See the [releases page](https://github.com/github/codeql-action/releases) for the relevant changes to the CodeQL CLI and language packs.
 
+## [UNRELEASED]
+
+No user facing changes.
+
 ## 4.39.7 - 14 Dec 2026
 
 - This release of the CodeQL Action addresses the [GHSA-r4rr-x8p7-qv2x](https://github.com/github/codeql-action/security/advisories/GHSA-r4rr-x8p7-qv2x) security vulnerability, which allowed registry and external repository tokens provided to the `codeql-action/init` action to be exposed through later job steps, debug artifacts, or the Actions cache under some circumstances. Default Setup will automatically use this version of the CodeQL Action. For custom workflows, we recommend upgrading to this version of the CodeQL Action as soon as possible. See the security advisory for more information.

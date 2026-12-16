@@ -9,6 +9,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
+import * as core from "@actions/core";
 import { type SemVer } from "semver";
 import * as semver from "semver";
 
@@ -18,6 +19,9 @@ import { API_COMPATIBILITY_FILE } from "./config";
 
 /** The first GHES version that included Code Scanning. */
 const FIRST_SUPPORTED_RELEASE: SemVer = new semver.SemVer("2.22.0");
+
+const BASE_PR_MESSAGE =
+  "This PR updates the range of supported GitHub Enterprise Server versions:\n\n";
 
 /** Environment variables specific to this script. */
 export enum EnvVar {
@@ -197,6 +201,43 @@ export function determineSupportedRange(
   };
 }
 
+function makeMarkdownMessage(
+  newMinimumVersion: string | undefined,
+  newMaximumVersion: string | undefined,
+): string {
+  const parts = [BASE_PR_MESSAGE];
+
+  if (newMaximumVersion !== undefined) {
+    parts.push(
+      `- GHES releases up to '${newMaximumVersion}' are now supported.\n`,
+    );
+  }
+  if (newMinimumVersion !== undefined) {
+    parts.push(
+      `- GHES releases older than '${newMinimumVersion}' have been deprecated and we can now deprecate the corresponding CodeQL versions.\n`,
+    );
+  }
+
+  parts.push("\n");
+
+  // If the minimum version has increased, extra work is needed on the PR. Otherwise, it can just be approved/merged
+  // following a basic sanity check. Add the corresponding instructions.
+  if (newMinimumVersion !== undefined) {
+    parts.push(
+      "Before proceeding, complete the following tasks:\n\n",
+      "- [ ] Please update this pull request with additional commits by following the instructions in CONTRIBUTING.md ",
+      "to deprecate the version(s) of CodeQL corresponding to the deprecated GHES release(s).\n",
+      "- [ ] Ask a different member of the team to review your changes.\n",
+    );
+  } else {
+    parts.push(
+      "Please check that the new GHES release is on target, approve, and merge this PR.\n",
+    );
+  }
+
+  return parts.join("");
+}
+
 function main() {
   const enterpriseReleasesPath = process.env[EnvVar.ENTERPRISE_RELEASES_PATH];
   if (!enterpriseReleasesPath) {
@@ -218,14 +259,24 @@ function main() {
     releases,
   );
 
+  // Determine whether either the minimum or maximum version has changed.
+  const newMinimumVersion =
+    newCompatibilityData.minimumVersion !== apiCompatibilityData.minimumVersion;
+  const newMaximumVersion =
+    newCompatibilityData.maximumVersion !== apiCompatibilityData.maximumVersion;
+
   // If the version range has changed, write the updates to `API_COMPATIBILITY_FILE`.
-  if (
-    newCompatibilityData.minimumVersion !==
-      apiCompatibilityData.minimumVersion ||
-    newCompatibilityData.maximumVersion !== apiCompatibilityData.maximumVersion
-  ) {
+  if (newMinimumVersion || newMaximumVersion) {
     const data = JSON.stringify(newCompatibilityData);
     fs.writeFileSync(API_COMPATIBILITY_FILE, `${data}\n`);
+
+    core.setOutput(
+      "pr-body",
+      makeMarkdownMessage(
+        newMinimumVersion ? newCompatibilityData.minimumVersion : undefined,
+        newMaximumVersion ? newCompatibilityData.maximumVersion : undefined,
+      ),
+    );
 
     console.log(
       `Updated '${path.basename(API_COMPATIBILITY_FILE)}': ${newCompatibilityData.minimumVersion} - ${newCompatibilityData.maximumVersion}`,

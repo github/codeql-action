@@ -43,6 +43,7 @@ jobs:
           sparse-checkout: releases.json
 
       - name: Update Supported Enterprise Server Versions
+        id: update-ghes-versions
         working-directory: pr-checks
         run: |
           npx tsx update-ghes-versions.ts
@@ -76,15 +77,10 @@ jobs:
         if: github.event_name != 'pull_request' && steps.prepare-commit.outputs.committed == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_BODY: ${{ steps.update-ghes-versions.outputs.pr-body }}
         run: |
           git push origin update-supported-enterprise-server-versions
 
-          body="This PR updates the list of supported GitHub Enterprise Server versions, either because a new "
-          body+="version is about to be feature frozen, or because an old release has been deprecated."
-          body+=$'\n\n'
-          body+="If an old release has been deprecated, please follow the instructions in CONTRIBUTING.md to "
-          body+="deprecate the corresponding version of CodeQL."
-
           gh pr create --draft \
             --title "Update supported GitHub Enterprise Server versions" \
-            --body "$body"
+            --body "$PR_BODY"

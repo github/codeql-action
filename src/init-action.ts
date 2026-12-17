@@ -426,7 +426,11 @@ async function run(
       inputs,
     );
 
-    config = await initConfig(actionStateWithFeatures, inputs, userConfig);
+    config = await initConfig(
+      actionStateWithFeatures,
+      inputs,
+      userConfig.config,
+    );
 
     await checkRunnerSupportsTracedAnalysis(
       actionStateWithFeatures,

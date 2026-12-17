@@ -12,7 +12,7 @@ import { AnalysisKind, supportedAnalysisKinds } from "./analyses";
 import * as api from "./api-client";
 import { CachingKind } from "./caching-utils";
 import { createStubCodeQL } from "./codeql";
-import { UserConfig } from "./config/db-config";
+import { UserConfig, type UserConfigWithMetadata } from "./config/db-config";
 import * as file from "./config/file";
 import * as configUtils from "./config-utils";
 import * as errorMessages from "./error-messages";
@@ -178,7 +178,10 @@ test.serial("load empty config", async (t) => {
       }),
     );
 
-    t.deepEqual(userConfig, {});
+    t.deepEqual(userConfig, {
+      source: "none",
+      config: {},
+    } satisfies UserConfigWithMetadata);
   });
 });
 
@@ -210,7 +213,11 @@ test.serial("load code quality config", async (t) => {
       logger,
     });
     const userConfig = await configUtils.determineUserConfig(state, inputs);
-    const config = await configUtils.initConfig(state, inputs, userConfig);
+    const config = await configUtils.initConfig(
+      state,
+      inputs,
+      userConfig.config,
+    );
 
     // And the config we expect it to result in
     const expectedConfig = createTestConfig({
@@ -291,7 +298,11 @@ test.serial(
           logger,
         });
         const userConfig = await configUtils.determineUserConfig(state, inputs);
-        const config = await configUtils.initConfig(state, inputs, userConfig);
+        const config = await configUtils.initConfig(
+          state,
+          inputs,
+          userConfig.config,
+        );
 
         t.deepEqual(config, expectedConfig);
       });
@@ -329,7 +340,11 @@ test.serial("loading a saved config produces the same config", async (t) => {
       logger,
     });
     const userConfig = await configUtils.determineUserConfig(state, inputs);
-    const config1 = await configUtils.initConfig(state, inputs, userConfig);
+    const config1 = await configUtils.initConfig(
+      state,
+      inputs,
+      userConfig.config,
+    );
     await configUtils.saveConfig(config1, logger);
 
     // The saved config file should now exist
@@ -381,7 +396,11 @@ test.serial("loading config with version mismatch throws", async (t) => {
       logger,
     });
     const userConfig = await configUtils.determineUserConfig(state, inputs);
-    const config = await configUtils.initConfig(state, inputs, userConfig);
+    const config = await configUtils.initConfig(
+      state,
+      inputs,
+      userConfig.config,
+    );
     // initConfig does not save the config, so we do it here.
     await configUtils.saveConfig(config, logger);
 
@@ -596,13 +615,16 @@ test.serial(
       // Compare with a separate object rather than `configInput` itself, so that the test catches
       // changes made to the input in place.
       t.deepEqual(userConfig, {
-        name: "my config",
-        queries: [{ uses: "./foo" }],
-        packs: {
-          javascript: ["a/b@1.2.3"],
-          python: ["c/d@1.2.3"],
+        source: "input",
+        config: {
+          name: "my config",
+          queries: [{ uses: "./foo" }],
+          packs: {
+            javascript: ["a/b@1.2.3"],
+            python: ["c/d@1.2.3"],
+          },
         },
-      });
+      } satisfies UserConfigWithMetadata);
     });
   },
 );
@@ -2299,7 +2321,10 @@ test("determineUserConfig - empty config when neither input is specified", async
         "Using configuration file:",
         "Both a config file and config input were provided. Ignoring config file.",
       )
-      .passes(t.deepEqual, {});
+      .passes(t.deepEqual, {
+        source: "none",
+        config: {},
+      } satisfies UserConfigWithMetadata);
   });
 });
 
@@ -2330,9 +2355,12 @@ test("determineUserConfig - loads config file", async (t) => {
       )
       // The loaded configuration should match `simpleConfigFileContents`.
       .passes(t.deepEqual, {
-        name: "my config",
-        queries: [{ uses: "./foo_file" }],
-      });
+        source: "local",
+        config: {
+          name: "my config",
+          queries: [{ uses: "./foo_file" }],
+        },
+      } satisfies UserConfigWithMetadata);
 
     // The `configFile` input should not have changed.
     t.is(inputs.configFile, configFilePath);
@@ -2367,9 +2395,12 @@ test("determineUserConfig - loads config input", async (t) => {
       )
       // The loaded configuration should match `simpleConfigFileContents`.
       .passes(t.deepEqual, {
-        name: "my config",
-        queries: [{ uses: "./foo_file" }],
-      });
+        source: "input",
+        config: {
+          name: "my config",
+          queries: [{ uses: "./foo_file" }],
+        },
+      } satisfies UserConfigWithMetadata);
 
     // The `configFile` input should have been mutated to the generated path.
     t.is(inputs.configFile, expectedConfigPath);
@@ -2407,8 +2438,11 @@ test("determineUserConfig - ignores config file input when both specified", asyn
       )
       // The loaded configuration should match `simpleConfigFileContents`.
       .passes(t.deepEqual, {
-        name: "my config",
-        queries: [{ uses: "./foo_file" }],
+        source: "input",
+        config: {
+          name: "my config",
+          queries: [{ uses: "./foo_file" }],
+        },
       });
 
     // The `configFile` input should have been mutated to the generated path.
@@ -2467,7 +2501,15 @@ test("determineUserConfig - merges configs if FF is enabled in Default Setup", a
         `Using config from action input: ${expectedConfigPath}`,
         "Both a config file and config input were provided. Ignoring config file.",
       )
-      .passes(t.deepEqual, expectedConfig);
+      .passes(t.deepEqual, {
+        source: "merged",
+        config: expectedConfig,
+        fromConfigFile: {
+          source: "local",
+          config: yaml.load(simpleConfigFileContents) as UserConfig,
+        },
+        fromConfigInput: defaultSetupConfigInput,
+      } satisfies UserConfigWithMetadata);
 
     // The `configFile` input should have been mutated to the generated path.
     t.is(inputs.configFile, expectedConfigPath);
@@ -2480,7 +2522,10 @@ test("determineUserConfig - merges configs if FF is enabled in Default Setup", a
       expectedConfigPath,
       false,
     );
-    t.deepEqual(loadedFromDisk, expectedConfig);
+    t.deepEqual(loadedFromDisk, {
+      source: "local",
+      config: expectedConfig,
+    } satisfies UserConfigWithMetadata);
   });
 });
 
@@ -2513,9 +2558,12 @@ test("determineUserConfig - ignores config file input in Default Setup if FF is 
         `Using configuration file: ${expectedConfigPath}`,
       )
       .passes(t.deepEqual, {
-        name: "my config",
-        queries: [{ uses: "./foo_file" }],
-      });
+        source: "input",
+        config: {
+          name: "my config",
+          queries: [{ uses: "./foo_file" }],
+        },
+      } satisfies UserConfigWithMetadata);
   });
 });
 
@@ -2549,9 +2597,12 @@ test("determineUserConfig - ignores config file input outside Default Setup if F
         `Using configuration file: ${expectedConfigPath}`,
       )
       .passes(t.deepEqual, {
-        name: "my config",
-        queries: [{ uses: "./foo_file" }],
-      });
+        source: "input",
+        config: {
+          name: "my config",
+          queries: [{ uses: "./foo_file" }],
+        },
+      } satisfies UserConfigWithMetadata);
   });
 });
 
@@ -2576,9 +2627,10 @@ test("loadUserConfig - loads local configuration files", async (t) => {
       const insideOfWorkspace = path.join(workspaceDir, "some-file.yml");
       fs.writeFileSync(insideOfWorkspace, "test-key: present", "utf8");
 
-      await target
-        .withArgs(insideOfWorkspace)
-        .passes(t.deepEqual, { "test-key": "present" });
+      await target.withArgs(insideOfWorkspace).passes(t.deepEqual, {
+        source: "local",
+        config: { "test-key": "present" },
+      });
 
       // `loadUserConfig` should normally throw if the path is outside of the workspace:
       const outsideOfWorkspace = path.join(
@@ -2595,21 +2647,27 @@ test("loadUserConfig - loads local configuration files", async (t) => {
       const generatedPath = configUtils.userConfigFromActionPath(tmpDir);
       fs.writeFileSync(generatedPath, "test-key: present", "utf8");
 
-      await target
-        .withArgs(generatedPath)
-        .passes(t.deepEqual, { "test-key": "present" });
+      await target.withArgs(generatedPath).passes(t.deepEqual, {
+        source: "local",
+        config: { "test-key": "present" },
+      });
     });
   });
 });
 
 test.serial("loadUserConfig - loads remote configuration files", async (t) => {
   await withTmpDir(async (tmpDir) => {
-    const getRemoteConfig = sinon.stub(file, "getRemoteConfig").resolves({});
+    const getRemoteConfig = sinon
+      .stub(file, "getRemoteConfig")
+      .resolves({ source: "remote", config: {} });
 
     const remoteAddress = "owner/repo/file@ref";
     await callee(configUtils.loadUserConfig)
       .withArgs(remoteAddress, tmpDir, SAMPLE_DOTCOM_API_DETAILS, tmpDir)
-      .passes(t.deepEqual, {});
+      .passes(t.deepEqual, {
+        source: "remote",
+        config: {},
+      } satisfies UserConfigWithMetadata);
 
     t.true(
       getRemoteConfig.calledOnceWithExactly(
@@ -2625,7 +2683,9 @@ test.serial(
   "loadUserConfig - loads remote configuration files (new format, partial)",
   async (t) => {
     await withTmpDir(async (tmpDir) => {
-      const getRemoteConfig = sinon.stub(file, "getRemoteConfig").resolves({});
+      const getRemoteConfig = sinon
+        .stub(file, "getRemoteConfig")
+        .resolves({ source: "remote", config: {} });
 
       // Construct the basic test target.
       const target = callee(configUtils.loadUserConfig).withDefaultActionsEnv();
@@ -2635,9 +2695,11 @@ test.serial(
       const checkIsRemote =
         (address: string) =>
         async <R>(targetWithArgs: AssertableTarget<R>) => {
-          // We have stubbed `getRemoteConfig` to resolve to `{}`, so we
-          // expect that result.
-          await targetWithArgs.passes(t.deepEqual, {});
+          // Expect the result we have stubbed `getRemoteConfig` to return.
+          await targetWithArgs.passes(t.deepEqual, {
+            source: "remote",
+            config: {},
+          });
 
           // And `getRemoteConfig` should have been called exactly once.
           t.is(getRemoteConfig.callCount, 1);
@@ -2674,7 +2736,7 @@ test.serial(
       const testTargetWith = async (
         address: string,
         assertion: (
-          targetWithArgs: AssertableTarget<Promise<UserConfig>>,
+          targetWithArgs: AssertableTarget<Promise<UserConfigWithMetadata>>,
         ) => Promise<any>,
       ) => {
         // Reset the stub's history since we re-use it.

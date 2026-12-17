@@ -86,6 +86,19 @@ export interface UserConfig {
   "default-setup"?: DefaultSetupConfig;
 }
 
+/** A {@link UserConfig} along with metadata indicating where the configuration came from. */
+export type UserConfigWithMetadata =
+  | {
+      source: "none" | "remote" | "local" | "input";
+      config: UserConfig;
+    }
+  | {
+      source: "merged";
+      config: UserConfig;
+      fromConfigInput: UserConfig;
+      fromConfigFile: UserConfigWithMetadata;
+    };
+
 /**
  * A subset of the `UserConfig` schema that is known to be used by Default Setup. None of these
  * properties may add queries, since a per-language CodeQL bundle can be used with a `config` input

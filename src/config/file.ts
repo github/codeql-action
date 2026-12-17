@@ -9,7 +9,7 @@ import {
 } from "../feature-flags/properties";
 import { ConfigurationError } from "../util";
 
-import { parseUserConfig, UserConfig } from "./db-config";
+import { parseUserConfig, type UserConfigWithMetadata } from "./db-config";
 import { parseRemoteFileAddress } from "./remote-file";
 
 /**
@@ -87,13 +87,13 @@ export async function getConfigFileInput(
  * @param configFile The remote address of the configuration file.
  * @param apiDetails Information about how to connect to the API.
  *
- * @returns The `UserConfig`, if it could be fetched and parsed successfully.
+ * @returns The {@link UserConfigWithMetadata}, if it could be fetched and parsed successfully.
  */
 export async function getRemoteConfig(
   actionState: ActionState<["Logger", "Env", "FeatureFlags"]>,
   configFile: string,
   apiDetails: api.GitHubApiCombinedDetails,
-): Promise<UserConfig> {
+): Promise<UserConfigWithMetadata> {
   const address = await parseRemoteFileAddress(actionState, configFile);
 
   const shouldProxyRequest = await actionState.features.getValue(
@@ -128,10 +128,12 @@ export async function getRemoteConfig(
   const validateConfig = await actionState.features.getValue(
     Feature.ValidateDbConfig,
   );
-  return parseUserConfig(
+  const config = parseUserConfig(
     actionState.logger,
     configFile,
     Buffer.from(fileContents, "base64").toString("binary"),
     validateConfig,
   );
+
+  return { config, source: "remote" };
 }

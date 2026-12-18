@@ -101,6 +101,7 @@ export async function getConfigFileInput(
  */
 export async function getRemoteConfig(
   actionState: ActionState<["Logger", "Env", "FeatureFlags"]>,
+  repositoryProperties: RepositoryProperties,
   tempDir: string,
   configFile: string,
   apiDetails: api.GitHubApiCombinedDetails,
@@ -118,6 +119,7 @@ export async function getRemoteConfig(
       actionState.logger,
       tempDir,
       configFile,
+      repositoryProperties[RepositoryPropertyName.CONFIG_FILE_CACHE],
     );
 
     if (fileContents !== undefined) {
@@ -177,6 +179,51 @@ export function getTempRemoteConfigFilePath(tempDir: string): string {
 }
 
 /**
+ * Tries to parse {@link maxCacheAgeConfig} as a positive number, indicating the number of hours
+ * that remote configuration file caches should be valid for.
+ *
+ * If unsuccessful, logs the reason why using {@link logger} and {@link what} as context
+ * in the log message.
+ */
+export function getMaxCacheAgeInHours(
+  logger: Logger,
+  what: "restoring a cached" | "caching a",
+  maxCacheAgeConfig: string | undefined,
+): number | undefined {
+  if (maxCacheAgeConfig === undefined) {
+    logger.debug(
+      `Not ${what} remote configuration file, because no maximum age is configured.`,
+    );
+    return undefined;
+  }
+
+  // Try to parse the configured value as a number. Don't use the cache if it is not valid.
+  const maxAgeInHours = Number.parseInt(maxCacheAgeConfig, 10);
+  if (
+    maxCacheAgeConfig.match(/^\d+$/) === null ||
+    Number.isNaN(maxAgeInHours) ||
+    maxAgeInHours < 0
+  ) {
+    logger.warning([
+      `Not ${what} remote configuration file, because the value configured for the`,
+      `'${RepositoryPropertyName.CONFIG_FILE_CACHE}' repository property is invalid.`,
+      `Expected a non-negative number, but got: ${maxCacheAgeConfig}`,
+    ]);
+    return undefined;
+  }
+
+  // If the configured value is exactly zero, then this explicitly turns the cache off.
+  if (maxAgeInHours === 0) {
+    logger.info(
+      `Not ${what} remote configuration file, because the cache TTL is set to 0.`,
+    );
+    return undefined;
+  }
+
+  return maxAgeInHours;
+}
+
+/**
  * Caches {@link userConfigFromInput} if it was obtained from a remote configuration file.
  *
  * If {@link userConfigFromInput} was merged from a remote configuration file, the part obtained from
@@ -190,7 +237,19 @@ export async function cacheRemoteConfigFile(
   logger: Logger,
   tempDir: string,
   userConfigFromInput: UserConfigWithMetadata,
+  maxCacheAgeConfig: string | undefined,
 ) {
+  // Try to obtain the cache TTL in hours from `maxCacheAgeConfig`.
+  // Do not try to save a cache if no value can be obtained.
+  const maxAgeInHours = getMaxCacheAgeInHours(
+    logger,
+    "caching a",
+    maxCacheAgeConfig,
+  );
+  if (maxAgeInHours === undefined) {
+    return;
+  }
+
   // Determine the user config that may have come from a remote configuration file.
   // If `source` is "merged", then the `fromConfigFile` property may hold a
   // remote configuration file. Otherwise, it would be `userConfigFromInput`.
@@ -242,8 +301,8 @@ export async function cacheRemoteConfigFile(
   }
 }
 
-/** The maximum age of a cached remote configuration file that we will tolerate: 1 day. */
-export const MAX_REMOTE_CONFIG_FILE_CACHE_AGE = 24 * 60 * 60 * 1000;
+/** An hour in ms. */
+export const HOUR_MS = 60 * 60 * 1000;
 
 /**
  * Attempts to restore a remote configuration file from the GHA cache.
@@ -255,7 +314,19 @@ export async function restoreRemoteConfigFile(
   logger: Logger,
   tempDir: string,
   remoteFileAddress: string,
+  maxCacheAgeConfig: string | undefined,
 ): Promise<string | undefined> {
+  // Try to obtain the cache TTL in hours from `maxCacheAgeConfig`.
+  // Do not try to restore a cache if no value can be obtained.
+  const maxAgeInHours = getMaxCacheAgeInHours(
+    logger,
+    "restoring a cached",
+    maxCacheAgeConfig,
+  );
+  if (maxAgeInHours === undefined) {
+    return undefined;
+  }
+
   try {
     const now = new Date();
 
@@ -297,7 +368,7 @@ export async function restoreRemoteConfigFile(
 
     // Check whether the cache is older than the max allowed age.
     const cacheAge = now.getTime() - remoteConfigFileCache.created_at.getTime();
-    if (cacheAge > MAX_REMOTE_CONFIG_FILE_CACHE_AGE) {
+    if (cacheAge > maxAgeInHours * HOUR_MS) {
       logger.debug(
         `Remote configuration file cache entry '${remoteConfigFileCache.key}' (${remoteConfigFileCache.id}) is too old.`,
       );

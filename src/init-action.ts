@@ -52,6 +52,7 @@ import { Feature, FeatureEnablement, initFeatures } from "./feature-flags";
 import {
   loadRepositoryProperties,
   RepositoryPropertyName,
+  type RepositoryProperties,
 } from "./feature-flags/properties";
 import * as github from "./github";
 import {
@@ -220,6 +221,7 @@ async function run(
   const logger = actionState.logger;
 
   let apiDetails: GitHubApiCombinedDetails;
+  let repositoryProperties: RepositoryProperties | undefined;
   let userConfigFromInputs: UserConfigWithMetadata | undefined;
   let config: configUtils.Config | undefined;
   let configFile: string | undefined;
@@ -262,7 +264,7 @@ async function run(
       repositoryNwo,
       logger,
     );
-    const repositoryProperties = repositoryPropertiesResult.orElse({});
+    repositoryProperties = repositoryPropertiesResult.orElse({});
 
     actionState.env.export(EnvVar.INIT_ACTION_HAS_RUN, "true");
 
@@ -427,6 +429,7 @@ async function run(
     };
     userConfigFromInputs = await configUtils.determineUserConfig(
       actionStateWithFeatures,
+      repositoryProperties,
       inputs,
     );
 
@@ -798,6 +801,7 @@ async function run(
         actionState.logger,
         config.tempDir,
         userConfigFromInputs,
+        repositoryProperties[RepositoryPropertyName.CONFIG_FILE_CACHE],
       );
     }
 

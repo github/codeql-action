@@ -141,7 +141,7 @@ test.serial("getRemoteConfig uses proxy when it is supposed to", async (t) =>
 
     const target = callee(getRemoteConfig)
       .withDefaultActionsEnv()
-      .withArgs(tmpDir, "file.yml", SAMPLE_DOTCOM_API_DETAILS);
+      .withArgs({}, tmpDir, "file.yml", SAMPLE_DOTCOM_API_DETAILS);
 
     // Should use it when the FF is enabled and the environment variables are set.
     await target

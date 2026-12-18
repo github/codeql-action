@@ -168,6 +168,7 @@ test.serial("load empty config", async (t) => {
     const state = initAllState({ logger });
     const userConfig = await configUtils.determineUserConfig(
       state,
+      {},
       createTestInitConfigInputs({
         languagesInput: languages,
         repository: { owner: "github", repo: "example" },
@@ -212,7 +213,7 @@ test.serial("load code quality config", async (t) => {
       codeql,
       logger,
     });
-    const userConfig = await configUtils.determineUserConfig(state, inputs);
+    const userConfig = await configUtils.determineUserConfig(state, {}, inputs);
     const config = await configUtils.initConfig(
       state,
       inputs,
@@ -297,7 +298,11 @@ test.serial(
           repositoryProperties,
           logger,
         });
-        const userConfig = await configUtils.determineUserConfig(state, inputs);
+        const userConfig = await configUtils.determineUserConfig(
+          state,
+          {},
+          inputs,
+        );
         const config = await configUtils.initConfig(
           state,
           inputs,
@@ -339,7 +344,7 @@ test.serial("loading a saved config produces the same config", async (t) => {
       workspacePath: tempDir,
       logger,
     });
-    const userConfig = await configUtils.determineUserConfig(state, inputs);
+    const userConfig = await configUtils.determineUserConfig(state, {}, inputs);
     const config1 = await configUtils.initConfig(
       state,
       inputs,
@@ -395,7 +400,7 @@ test.serial("loading config with version mismatch throws", async (t) => {
       workspacePath: tempDir,
       logger,
     });
-    const userConfig = await configUtils.determineUserConfig(state, inputs);
+    const userConfig = await configUtils.determineUserConfig(state, {}, inputs);
     const config = await configUtils.initConfig(
       state,
       inputs,
@@ -423,6 +428,7 @@ test.serial("load input outside of workspace", async (t) => {
       const state = initAllState();
       await configUtils.determineUserConfig(
         state,
+        {},
         createTestInitConfigInputs({
           configFile: "../input",
           tempDir,
@@ -453,6 +459,7 @@ test.serial("load non-existent input", async (t) => {
       const state = initAllState();
       await configUtils.determineUserConfig(
         state,
+        {},
         createTestInitConfigInputs({
           languagesInput,
           configFile,
@@ -602,6 +609,7 @@ test.serial(
       const state = initAllState({ env: util.getEnv() });
       const userConfig = await configUtils.determineUserConfig(
         state,
+        {},
         createTestInitConfigInputs({
           languagesInput,
           configFile: configFilePath,
@@ -667,6 +675,7 @@ test.serial("API client used when reading remote config", async (t) => {
     const state = initAllState();
     await configUtils.determineUserConfig(
       state,
+      {},
       createTestInitConfigInputs({
         languagesInput,
         configFile,
@@ -691,6 +700,7 @@ test.serial(
       try {
         await configUtils.determineUserConfig(
           state,
+          {},
           createTestInitConfigInputs({
             configFile: repoReference,
             tempDir,
@@ -722,6 +732,7 @@ test.serial("Invalid format of remote config handled correctly", async (t) => {
     try {
       await configUtils.determineUserConfig(
         state,
+        {},
         createTestInitConfigInputs({
           configFile: repoReference,
           tempDir,
@@ -2301,6 +2312,7 @@ test("determineUserConfig - empty config when neither input is specified", async
       .withDefaultActionsEnv()
       .withFeatures([])
       .withArgs(
+        {},
         createTestInitConfigInputs({
           configInput: undefined,
           configFile: undefined,
@@ -2340,7 +2352,7 @@ test("determineUserConfig - loads config file", async (t) => {
     });
     const target = callee(configUtils.determineUserConfig)
       .withDefaultActionsEnv()
-      .withArgs(inputs);
+      .withArgs({}, inputs);
 
     await target
       // The path of the input config file should have been logged,
@@ -2379,7 +2391,7 @@ test("determineUserConfig - loads config input", async (t) => {
     });
     const target = callee(configUtils.determineUserConfig)
       .withDefaultActionsEnv()
-      .withArgs(inputs);
+      .withArgs({}, inputs);
 
     await target
       // The input source and path of the generated config file should have been logged.
@@ -2420,7 +2432,7 @@ test("determineUserConfig - ignores config file input when both specified", asyn
     });
     const target = callee(configUtils.determineUserConfig)
       .withDefaultActionsEnv()
-      .withArgs(inputs);
+      .withArgs({}, inputs);
 
     await target
       // The path of the generated config file and
@@ -2474,7 +2486,7 @@ test("determineUserConfig - merges configs if FF is enabled in Default Setup", a
     const target = callee(configUtils.determineUserConfig)
       .withDefaultActionsEnv({ GITHUB_EVENT_NAME: "dynamic" })
       .withFeatures([Feature.AllowMergeConfigFiles])
-      .withArgs(inputs);
+      .withArgs({}, inputs);
 
     // The loaded configuration should match the result of merging
     // `defaultSetupConfigInput` and `simpleConfigFileContents`.
@@ -2537,6 +2549,7 @@ test("determineUserConfig - ignores config file input in Default Setup if FF is 
     const target = callee(configUtils.determineUserConfig)
       .withDefaultActionsEnv({ GITHUB_EVENT_NAME: "dynamic" })
       .withArgs(
+        {},
         createTestInitConfigInputs({
           configInput: simpleConfigInput,
           configFile: configFilePath,
@@ -2576,6 +2589,7 @@ test("determineUserConfig - ignores config file input outside Default Setup if F
       .withDefaultActionsEnv()
       .withFeatures([Feature.AllowMergeConfigFiles])
       .withArgs(
+        {},
         createTestInitConfigInputs({
           configInput: simpleConfigInput,
           configFile: configFilePath,
@@ -2616,6 +2630,7 @@ test("loadUserConfig - loads local configuration files", async (t) => {
       ) =>
         configUtils.loadUserConfig(
           actionState,
+          {},
           filePath,
           workspaceDir,
           SAMPLE_DOTCOM_API_DETAILS,
@@ -2665,7 +2680,7 @@ test.serial("loadUserConfig - loads remote configuration files", async (t) => {
 
     const remoteAddress = "owner/repo/file@ref";
     await callee(configUtils.loadUserConfig)
-      .withArgs(remoteAddress, tmpDir, SAMPLE_DOTCOM_API_DETAILS, tmpDir)
+      .withArgs({}, remoteAddress, tmpDir, SAMPLE_DOTCOM_API_DETAILS, tmpDir)
       .passes(t.deepEqual, {
         source: "remote",
         config: {},
@@ -2675,6 +2690,7 @@ test.serial("loadUserConfig - loads remote configuration files", async (t) => {
     t.true(
       getRemoteConfig.calledOnceWithExactly(
         sinon.match.any,
+        {},
         tmpDir,
         remoteAddress,
         SAMPLE_DOTCOM_API_DETAILS,
@@ -2716,9 +2732,9 @@ test.serial(
           // match our expectations. We break it down like this to get
           // more useful test output.
           const args = getRemoteConfig.getCalls()[0].args;
-          t.is(args.length, 4);
-          t.deepEqual(args[2], address);
-          t.deepEqual(args[3], SAMPLE_DOTCOM_API_DETAILS);
+          t.is(args.length, 5);
+          t.deepEqual(args[3], address);
+          t.deepEqual(args[4], SAMPLE_DOTCOM_API_DETAILS);
         };
 
       // Utility function to assert that `targetWithArgs` has not identified
@@ -2755,6 +2771,7 @@ test.serial(
 
         // Prepare the test call to `loadUserConfig`.
         const targetWithArgs = target.withArgs(
+          {},
           address,
           tmpDir,
           SAMPLE_DOTCOM_API_DETAILS,

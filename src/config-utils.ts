@@ -482,6 +482,7 @@ async function downloadCacheWithTime(
  */
 export async function loadUserConfig(
   actionState: ActionState<["Logger", "Env", "FeatureFlags"]>,
+  repositoryProperties: RepositoryProperties,
   configFile: string,
   workspacePath: string,
   apiDetails: api.GitHubApiCombinedDetails,
@@ -509,7 +510,13 @@ export async function loadUserConfig(
     if (isExplicitRemotePath(configFile)) {
       configFile = configFile.substring(REMOTE_PATH_PREFIX.length);
     }
-    return await getRemoteConfig(actionState, tempDir, configFile, apiDetails);
+    return await getRemoteConfig(
+      actionState,
+      repositoryProperties,
+      tempDir,
+      configFile,
+      apiDetails,
+    );
   }
 }
 
@@ -1006,6 +1013,7 @@ export async function applyIncrementalAnalysisSettings(
  */
 export async function determineUserConfig(
   action: ActionState<["Logger", "Env", "FeatureFlags"]>,
+  repositoryProperties: RepositoryProperties,
   inputs: InitConfigInputs,
 ): Promise<UserConfigWithMetadata> {
   // We have the following cases:
@@ -1033,6 +1041,7 @@ export async function determineUserConfig(
       // configuration file properties and write the result to disk.
       const fromConfigFile = await loadUserConfig(
         action,
+        repositoryProperties,
         inputs.configFile,
         inputs.workspacePath,
         inputs.apiDetails,
@@ -1086,6 +1095,7 @@ export async function determineUserConfig(
     action.logger.debug(`Using configuration file: ${inputs.configFile}`);
     return await loadUserConfig(
       action,
+      repositoryProperties,
       inputs.configFile,
       inputs.workspacePath,
       inputs.apiDetails,

@@ -2675,6 +2675,7 @@ test.serial("loadUserConfig - loads remote configuration files", async (t) => {
     t.true(
       getRemoteConfig.calledOnceWithExactly(
         sinon.match.any,
+        tmpDir,
         remoteAddress,
         SAMPLE_DOTCOM_API_DETAILS,
       ),
@@ -2715,9 +2716,9 @@ test.serial(
           // match our expectations. We break it down like this to get
           // more useful test output.
           const args = getRemoteConfig.getCalls()[0].args;
-          t.is(args.length, 3);
-          t.deepEqual(args[1], address);
-          t.deepEqual(args[2], SAMPLE_DOTCOM_API_DETAILS);
+          t.is(args.length, 4);
+          t.deepEqual(args[2], address);
+          t.deepEqual(args[3], SAMPLE_DOTCOM_API_DETAILS);
         };
 
       // Utility function to assert that `targetWithArgs` has not identified

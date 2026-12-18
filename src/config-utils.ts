@@ -509,7 +509,7 @@ export async function loadUserConfig(
     if (isExplicitRemotePath(configFile)) {
       configFile = configFile.substring(REMOTE_PATH_PREFIX.length);
     }
-    return await getRemoteConfig(actionState, configFile, apiDetails);
+    return await getRemoteConfig(actionState, tempDir, configFile, apiDetails);
   }
 }
 

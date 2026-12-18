@@ -101,10 +101,36 @@ export async function getConfigFileInput(
  */
 export async function getRemoteConfig(
   actionState: ActionState<["Logger", "Env", "FeatureFlags"]>,
+  tempDir: string,
   configFile: string,
   apiDetails: api.GitHubApiCombinedDetails,
 ): Promise<UserConfigWithMetadata> {
   const address = await parseRemoteFileAddress(actionState, configFile);
+
+  const validateConfig = await actionState.features.getValue(
+    Feature.ValidateDbConfig,
+  );
+  const shouldRestoreFromCache = await actionState.features.getValue(
+    Feature.CacheRemoteConfigurationFiles,
+  );
+  if (shouldRestoreFromCache) {
+    const fileContents = await restoreRemoteConfigFile(
+      actionState.logger,
+      tempDir,
+      configFile,
+    );
+
+    if (fileContents !== undefined) {
+      const config = parseUserConfig(
+        actionState.logger,
+        `cached=${configFile}`,
+        fileContents,
+        validateConfig,
+      );
+
+      return { config, source: "remote", address: configFile };
+    }
+  }
 
   const shouldProxyRequest = await actionState.features.getValue(
     Feature.ProxyApiRequests,
@@ -135,9 +161,6 @@ export async function getRemoteConfig(
     );
   }
 
-  const validateConfig = await actionState.features.getValue(
-    Feature.ValidateDbConfig,
-  );
   const config = parseUserConfig(
     actionState.logger,
     configFile,
@@ -146,6 +169,11 @@ export async function getRemoteConfig(
   );
 
   return { config, source: "remote", address: configFile };
+}
+
+/** Gets the path used to store remote configuration files for cache store/restore operations. */
+export function getTempRemoteConfigFilePath(tempDir: string): string {
+  return path.join(tempDir, "codeql-remote-configuration-file.yml");
 }
 
 /**
@@ -192,10 +220,7 @@ export async function cacheRemoteConfigFile(
     // Rather than taking the verbatim contents of the remote configuration file, we serialise the
     // loaded configuration to YAML. This means that e.g. comment changes to the raw configuration file
     // which have no effect on the actual configuration do not invalidate the hash.
-    const remoteConfigFileOnDisk = path.join(
-      tempDir,
-      "codeql-remote-configuration-file.yml",
-    );
+    const remoteConfigFileOnDisk = getTempRemoteConfigFilePath(tempDir);
     const userConfigAsYaml = yaml.dump(relevantUserConfig.config);
     fs.writeFileSync(remoteConfigFileOnDisk, userConfigAsYaml, "utf-8");
 
@@ -214,5 +239,103 @@ export async function cacheRemoteConfigFile(
     logger.info(
       `Unable to cache remote configuration file: ${getErrorMessage(err)}.`,
     );
+  }
+}
+
+/** The maximum age of a cached remote configuration file that we will tolerate: 1 day. */
+export const MAX_REMOTE_CONFIG_FILE_CACHE_AGE = 24 * 60 * 60 * 1000;
+
+/**
+ * Attempts to restore a remote configuration file from the GHA cache.
+ *
+ * @returns The contents of the remote configuration file that was restored from a cache
+ *          or `undefined` if no cache was restored.
+ */
+export async function restoreRemoteConfigFile(
+  logger: Logger,
+  tempDir: string,
+  remoteFileAddress: string,
+): Promise<string | undefined> {
+  try {
+    const now = new Date();
+
+    // Compute a hash for the remote file address, so that we only restore cached configurations which
+    // could have come from that remote file.
+    const remoteAddressHash = hashForCacheKey(remoteFileAddress);
+
+    const availableCaches = await api.listActionsCaches(
+      `${REMOTE_CONFIG_CACHE_PREFIX}-${remoteAddressHash}-`,
+      undefined,
+      "created_at",
+    );
+
+    if (availableCaches.length === 0) {
+      logger.debug(
+        `Received no remote configuration file cache entries from the API.`,
+      );
+      return undefined;
+    }
+
+    // Sort the caches by age, newest first.
+    const remoteConfigFileCaches = api
+      .checkedActionsCacheItems(logger, availableCaches)
+      .sort((a, b) => b.created_at.getTime() - a.created_at.getTime());
+
+    if (remoteConfigFileCaches.length === 0) {
+      logger.debug(
+        `Found no valid configuration file cache entries among ${availableCaches.length} from the API.`,
+      );
+      return undefined;
+    }
+
+    logger.debug([
+      `Found ${remoteConfigFileCaches.length} valid remote configuration file cache entries`,
+      `out of ${availableCaches.length} from the API.`,
+    ]);
+
+    const remoteConfigFileCache = remoteConfigFileCaches[0];
+
+    // Check whether the cache is older than the max allowed age.
+    const cacheAge = now.getTime() - remoteConfigFileCache.created_at.getTime();
+    if (cacheAge > MAX_REMOTE_CONFIG_FILE_CACHE_AGE) {
+      logger.debug(
+        `Remote configuration file cache entry '${remoteConfigFileCache.key}' (${remoteConfigFileCache.id}) is too old.`,
+      );
+      return undefined;
+    }
+
+    logger.info(
+      `Attempting to restore remote configuration file from cache entry '${remoteConfigFileCache.key}' (${remoteConfigFileCache.id})...`,
+    );
+
+    const remoteConfigFileOnDisk = getTempRemoteConfigFilePath(tempDir);
+
+    const hitKey = await cache.restoreCache(
+      [remoteConfigFileOnDisk],
+      remoteConfigFileCache.key,
+      [remoteConfigFileCache.key],
+      {},
+      true,
+    );
+
+    // The cache may have gone away between checking the list of available caches and trying to restore it,
+    // or the restore operation may have failed. Either way, we haven't restored the cache.
+    if (hitKey === undefined) {
+      return undefined;
+    }
+
+    if (hitKey !== remoteConfigFileCache.key) {
+      logger.warning(
+        `Unexpectedly restored a remote configuration file with key '${hitKey}' instead of '${remoteConfigFileCache.key}'.`,
+      );
+    }
+
+    // Read the contents of the configuration file that was restored from the cache.
+    return fs.readFileSync(remoteConfigFileOnDisk, "utf-8");
+  } catch (err) {
+    logger.info(
+      `Failed to restore remote configuration file from cache: ${getErrorMessage(err)}`,
+    );
+    return undefined;
   }
 }

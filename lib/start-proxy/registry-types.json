@@ -1,0 +1,15 @@
+{
+  "alwaysEnabled": ["git_source", "docker_registry"],
+  "languages": {
+    "actions": [],
+    "cpp": [],
+    "csharp": ["nuget_feed"],
+    "go": ["goproxy_server", "git_source"],
+    "java": ["maven_repository"],
+    "javascript": [],
+    "python": [],
+    "ruby": [],
+    "rust": [],
+    "swift": []
+  }
+}

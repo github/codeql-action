@@ -21,6 +21,7 @@ import { BuiltInLanguage } from "./languages";
 import { Logger } from "./logging";
 import { BundlePlatform, getBundlePlatform } from "./platform";
 import { getCodeQLAssetDownloadURL } from "./setup/repository";
+import * as registryTypes from "./start-proxy/registry-types.json";
 import {
   StartProxyError,
   StartProxyErrorType,
@@ -54,26 +55,21 @@ function isPAT(value: string) {
  * A list of always-enabled registry types. The registry types in this list are always
  * enabled, because generic CodeQL workflow components may use them rather than just
  * language-specific components.
+ *
+ * Defined in `start-proxy/registry-types.json` so that other tooling can reuse it.
  */
-export const ALWAYS_ENABLED_REGISTRY_TYPE = [
-  "git_source",
-  "docker_registry",
-] as const;
+export const ALWAYS_ENABLED_REGISTRY_TYPE: readonly string[] =
+  registryTypes.alwaysEnabled;
 
-type RegistryMapping = Partial<Record<BuiltInLanguage, string[]>>;
-
-export const LANGUAGE_TO_REGISTRY_TYPE: Required<RegistryMapping> = {
-  actions: [],
-  cpp: [],
-  java: ["maven_repository"],
-  csharp: ["nuget_feed"],
-  javascript: [],
-  python: [],
-  ruby: [],
-  rust: [],
-  swift: [],
-  go: ["goproxy_server", "git_source"],
-} as const;
+/**
+ * The registry types that are enabled for each built-in language, in addition to
+ * `ALWAYS_ENABLED_REGISTRY_TYPE`.
+ *
+ * Defined in `start-proxy/registry-types.json` so that other tooling can reuse it.
+ */
+export const LANGUAGE_TO_REGISTRY_TYPE: Readonly<
+  Record<BuiltInLanguage, readonly string[]>
+> = registryTypes.languages;
 
 /**
  * Extracts an `Address` value from the given `Registry` value by determining whether it has

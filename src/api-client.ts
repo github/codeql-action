@@ -372,14 +372,17 @@ export function computeAutomationID(
   return automationID;
 }
 
-export interface ActionsCacheItem {
-  created_at?: string;
-  id?: number;
-  key?: string;
+export interface BaseActionsCacheItem {
   size_in_bytes?: number;
   ref?: string;
   version?: string;
   last_accessed_at?: string;
+}
+
+export interface ActionsCacheItem extends BaseActionsCacheItem {
+  created_at?: string;
+  id?: number;
+  key?: string;
 }
 
 /**
@@ -404,6 +407,51 @@ export async function listActionsCaches(
       sort,
     },
   );
+}
+
+/**
+ * Like {@link ActionsCacheItem}, but checked that key properties are present and
+ * with `created_at` converted to a {@link Date} object.
+ */
+export interface CheckedActionsCacheItem extends BaseActionsCacheItem {
+  created_at: Date;
+  id: number;
+  key: string;
+}
+
+/**
+ * Checks an array of {@link ActionsCacheItem} objects and converts them into
+ * {@link CheckedActionsCacheItem} objects if possible.
+ */
+export function checkedActionsCacheItems(
+  logger: Logger,
+  items: ActionsCacheItem[],
+): CheckedActionsCacheItem[] {
+  const results: CheckedActionsCacheItem[] = [];
+
+  for (const item of items) {
+    if (item.id === undefined) {
+      logger.debug(`Listed cache entry unexpectedly has no 'id'.`);
+      continue;
+    }
+    if (item.key === undefined) {
+      logger.debug(`Listed cache entry unexpectedly has no 'key'.`);
+      continue;
+    }
+    if (item.created_at === undefined) {
+      logger.debug(`Listed cache entry unexpectedly has no 'created_at'.`);
+      continue;
+    }
+
+    results.push({
+      ...item,
+      id: item.id,
+      key: item.key,
+      created_at: new Date(item.created_at),
+    });
+  }
+
+  return results;
 }
 
 /**

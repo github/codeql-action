@@ -1005,7 +1005,6 @@ export async function applyIncrementalAnalysisSettings(
  */
 export async function determineUserConfig(
   action: ActionState<["Logger", "Env", "FeatureFlags"]>,
-  tempDir: string,
   inputs: InitConfigInputs,
 ): Promise<UserConfig> {
   // We have the following cases:
@@ -1015,7 +1014,7 @@ export async function determineUserConfig(
   //    set of options, which are supported by `mergeDefaultSetupAndUserConfigs`,
   //    and we merge the two configs.
   if (inputs.configInput !== undefined) {
-    const computedConfigPath = userConfigFromActionPath(tempDir);
+    const computedConfigPath = userConfigFromActionPath(inputs.tempDir);
 
     // Get a function which enables us to determine whether the FF that allows us to
     // merge supported configuration file properties is enabled. We only execute
@@ -1036,7 +1035,7 @@ export async function determineUserConfig(
         inputs.configFile,
         inputs.workspacePath,
         inputs.apiDetails,
-        tempDir,
+        inputs.tempDir,
       );
 
       // Write the merged configuration to disk so that it can be loaded subsequently by
@@ -1084,7 +1083,7 @@ export async function determineUserConfig(
       inputs.configFile,
       inputs.workspacePath,
       inputs.apiDetails,
-      tempDir,
+      inputs.tempDir,
     );
   }
 }
@@ -1100,11 +1099,10 @@ export async function initConfig(
   inputs: InitConfigInputs,
 ): Promise<Config> {
   const { logger, features } = actionState;
-  const { tempDir } = inputs;
 
   const repositoryRoot = await getGitRoot(inputs.sourceRoot);
 
-  const userConfig = await determineUserConfig(actionState, tempDir, inputs);
+  const userConfig = await determineUserConfig(actionState, inputs);
 
   const config = await initActionState(inputs, userConfig, repositoryRoot);
 

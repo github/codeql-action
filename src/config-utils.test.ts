@@ -2291,11 +2291,11 @@ test("determineUserConfig - empty config when neither input is specified", async
       .withDefaultActionsEnv()
       .withFeatures([])
       .withArgs(
-        tmpDir,
         createTestInitConfigInputs({
           configInput: undefined,
           configFile: undefined,
           workspacePath: tmpDir,
+          tempDir: tmpDir,
         }),
       );
 
@@ -2323,10 +2323,11 @@ test("determineUserConfig - loads config file", async (t) => {
       configInput: undefined,
       configFile: configFilePath,
       workspacePath: tmpDir,
+      tempDir: tmpDir,
     });
     const target = callee(configUtils.determineUserConfig)
       .withDefaultActionsEnv()
-      .withArgs(tmpDir, inputs);
+      .withArgs(inputs);
 
     await target
       // The path of the input config file should have been logged,
@@ -2358,10 +2359,11 @@ test("determineUserConfig - loads config input", async (t) => {
       configInput: simpleConfigInput,
       configFile: undefined,
       workspacePath: tmpDir,
+      tempDir: tmpDir,
     });
     const target = callee(configUtils.determineUserConfig)
       .withDefaultActionsEnv()
-      .withArgs(tmpDir, inputs);
+      .withArgs(inputs);
 
     await target
       // The input source and path of the generated config file should have been logged.
@@ -2395,10 +2397,11 @@ test("determineUserConfig - ignores config file input when both specified", asyn
       configInput: simpleConfigInput,
       configFile: configFilePath,
       workspacePath: tmpDir,
+      tempDir: tmpDir,
     });
     const target = callee(configUtils.determineUserConfig)
       .withDefaultActionsEnv()
-      .withArgs(tmpDir, inputs);
+      .withArgs(inputs);
 
     await target
       // The path of the generated config file and
@@ -2444,11 +2447,12 @@ test("determineUserConfig - merges configs if FF is enabled in Default Setup", a
       configInput: defaultSetupConfigInput,
       configFile: configFilePath,
       workspacePath: tmpDir,
+      tempDir: tmpDir,
     });
     const target = callee(configUtils.determineUserConfig)
       .withDefaultActionsEnv({ GITHUB_EVENT_NAME: "dynamic" })
       .withFeatures([Feature.AllowMergeConfigFiles])
-      .withArgs(tmpDir, inputs);
+      .withArgs(inputs);
 
     // The loaded configuration should match the result of merging
     // `defaultSetupConfigInput` and `simpleConfigFileContents`.
@@ -2500,11 +2504,11 @@ test("determineUserConfig - ignores config file input in Default Setup if FF is 
     const target = callee(configUtils.determineUserConfig)
       .withDefaultActionsEnv({ GITHUB_EVENT_NAME: "dynamic" })
       .withArgs(
-        tmpDir,
         createTestInitConfigInputs({
           configInput: simpleConfigInput,
           configFile: configFilePath,
           workspacePath: tmpDir,
+          tempDir: tmpDir,
         }),
       );
 
@@ -2536,11 +2540,11 @@ test("determineUserConfig - ignores config file input outside Default Setup if F
       .withDefaultActionsEnv()
       .withFeatures([Feature.AllowMergeConfigFiles])
       .withArgs(
-        tmpDir,
         createTestInitConfigInputs({
           configInput: simpleConfigInput,
           configFile: configFilePath,
           workspacePath: tmpDir,
+          tempDir: tmpDir,
         }),
       );
 

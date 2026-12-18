@@ -388,7 +388,7 @@ async function run(
       repositoryProperties,
     );
 
-    config = await initConfig(actionStateWithFeatures, {
+    const inputs: configUtils.InitConfigInputs = {
       analysisKinds,
       languagesInput: getOptionalInput("languages"),
       queriesInput,
@@ -420,7 +420,13 @@ async function run(
       repositoryProperties,
       enableFileCoverageInformation: fileCoverageResult.enabled,
       logger,
-    });
+    };
+    const userConfig = await configUtils.determineUserConfig(
+      actionStateWithFeatures,
+      inputs,
+    );
+
+    config = await initConfig(actionStateWithFeatures, inputs, userConfig);
 
     await checkRunnerSupportsTracedAnalysis(
       actionStateWithFeatures,

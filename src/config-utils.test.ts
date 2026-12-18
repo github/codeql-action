@@ -166,7 +166,7 @@ test.serial("load empty config", async (t) => {
     });
 
     const state = initAllState({ logger });
-    const config = await configUtils.initConfig(
+    const userConfig = await configUtils.determineUserConfig(
       state,
       createTestInitConfigInputs({
         languagesInput: languages,
@@ -178,18 +178,7 @@ test.serial("load empty config", async (t) => {
       }),
     );
 
-    const expectedConfig = await configUtils.initActionState(
-      createTestInitConfigInputs({
-        languagesInput: languages,
-        tempDir,
-        codeql,
-        logger,
-      }),
-      {},
-      undefined,
-    );
-
-    t.deepEqual(config, expectedConfig);
+    t.deepEqual(userConfig, {});
   });
 });
 
@@ -211,18 +200,17 @@ test.serial("load code quality config", async (t) => {
     });
 
     const state = initAllState({ logger });
-    const config = await configUtils.initConfig(
-      state,
-      createTestInitConfigInputs({
-        analysisKinds: [AnalysisKind.CodeQuality],
-        languagesInput: languages,
-        repository: { owner: "github", repo: "example" },
-        sourceRoot: tempDir,
-        tempDir,
-        codeql,
-        logger,
-      }),
-    );
+    const inputs = createTestInitConfigInputs({
+      analysisKinds: [AnalysisKind.CodeQuality],
+      languagesInput: languages,
+      repository: { owner: "github", repo: "example" },
+      sourceRoot: tempDir,
+      tempDir,
+      codeql,
+      logger,
+    });
+    const userConfig = await configUtils.determineUserConfig(state, inputs);
+    const config = await configUtils.initConfig(state, inputs, userConfig);
 
     // And the config we expect it to result in
     const expectedConfig = createTestConfig({
@@ -292,19 +280,18 @@ test.serial(
 
       const state = initAllState({ logger });
       await t.notThrowsAsync(async () => {
-        const config = await configUtils.initConfig(
-          state,
-          createTestInitConfigInputs({
-            analysisKinds: [AnalysisKind.CodeQuality],
-            languagesInput: languages,
-            repository: { owner: "github", repo: "example" },
-            sourceRoot: tempDir,
-            tempDir,
-            codeql,
-            repositoryProperties,
-            logger,
-          }),
-        );
+        const inputs = createTestInitConfigInputs({
+          analysisKinds: [AnalysisKind.CodeQuality],
+          languagesInput: languages,
+          repository: { owner: "github", repo: "example" },
+          sourceRoot: tempDir,
+          tempDir,
+          codeql,
+          repositoryProperties,
+          logger,
+        });
+        const userConfig = await configUtils.determineUserConfig(state, inputs);
+        const config = await configUtils.initConfig(state, inputs, userConfig);
 
         t.deepEqual(config, expectedConfig);
       });
@@ -334,16 +321,15 @@ test.serial("loading a saved config produces the same config", async (t) => {
     t.deepEqual(await configUtils.getConfig(tempDir, logger), undefined);
 
     const state = initAllState({ logger });
-    const config1 = await configUtils.initConfig(
-      state,
-      createTestInitConfigInputs({
-        languagesInput: "javascript,python",
-        tempDir,
-        codeql,
-        workspacePath: tempDir,
-        logger,
-      }),
-    );
+    const inputs = createTestInitConfigInputs({
+      languagesInput: "javascript,python",
+      tempDir,
+      codeql,
+      workspacePath: tempDir,
+      logger,
+    });
+    const userConfig = await configUtils.determineUserConfig(state, inputs);
+    const config1 = await configUtils.initConfig(state, inputs, userConfig);
     await configUtils.saveConfig(config1, logger);
 
     // The saved config file should now exist
@@ -387,16 +373,15 @@ test.serial("loading config with version mismatch throws", async (t) => {
       .returns("does-not-exist");
 
     const state = initAllState({ logger });
-    const config = await configUtils.initConfig(
-      state,
-      createTestInitConfigInputs({
-        languagesInput: "javascript,python",
-        tempDir,
-        codeql,
-        workspacePath: tempDir,
-        logger,
-      }),
-    );
+    const inputs = createTestInitConfigInputs({
+      languagesInput: "javascript,python",
+      tempDir,
+      codeql,
+      workspacePath: tempDir,
+      logger,
+    });
+    const userConfig = await configUtils.determineUserConfig(state, inputs);
+    const config = await configUtils.initConfig(state, inputs, userConfig);
     // initConfig does not save the config, so we do it here.
     await configUtils.saveConfig(config, logger);
 
@@ -417,7 +402,7 @@ test.serial("load input outside of workspace", async (t) => {
   return await withTmpDir(async (tempDir) => {
     try {
       const state = initAllState();
-      await configUtils.initConfig(
+      await configUtils.determineUserConfig(
         state,
         createTestInitConfigInputs({
           configFile: "../input",
@@ -425,7 +410,7 @@ test.serial("load input outside of workspace", async (t) => {
           workspacePath: tempDir,
         }),
       );
-      throw new Error("initConfig did not throw error");
+      throw new Error("determineUserConfig did not throw error");
     } catch (err) {
       t.deepEqual(
         err,
@@ -447,7 +432,7 @@ test.serial("load non-existent input", async (t) => {
 
     try {
       const state = initAllState();
-      await configUtils.initConfig(
+      await configUtils.determineUserConfig(
         state,
         createTestInitConfigInputs({
           languagesInput,
@@ -456,7 +441,7 @@ test.serial("load non-existent input", async (t) => {
           workspacePath: tempDir,
         }),
       );
-      throw new Error("initConfig did not throw error");
+      throw new Error("determineUserConfig did not throw error");
     } catch (err) {
       t.deepEqual(
         err,
@@ -551,6 +536,7 @@ test.serial("load non-empty input", async (t) => {
         codeql,
         workspacePath: tempDir,
       }),
+      userConfig,
     );
 
     // Should exactly equal the object we constructed earlier
@@ -595,7 +581,7 @@ test.serial(
       const languagesInput = "javascript";
 
       const state = initAllState({ env: util.getEnv() });
-      const config = await configUtils.initConfig(
+      const userConfig = await configUtils.determineUserConfig(
         state,
         createTestInitConfigInputs({
           languagesInput,
@@ -609,7 +595,7 @@ test.serial(
 
       // Compare with a separate object rather than `configInput` itself, so that the test catches
       // changes made to the input in place.
-      t.deepEqual(config.originalUserInput, {
+      t.deepEqual(userConfig, {
         name: "my config",
         queries: [{ uses: "./foo" }],
         packs: {
@@ -657,7 +643,7 @@ test.serial("API client used when reading remote config", async (t) => {
     const languagesInput = "javascript";
 
     const state = initAllState();
-    await configUtils.initConfig(
+    await configUtils.determineUserConfig(
       state,
       createTestInitConfigInputs({
         languagesInput,
@@ -681,7 +667,7 @@ test.serial(
       const repoReference = "octo-org/codeql-config/config.yaml@main";
       const state = initAllState();
       try {
-        await configUtils.initConfig(
+        await configUtils.determineUserConfig(
           state,
           createTestInitConfigInputs({
             configFile: repoReference,
@@ -689,7 +675,7 @@ test.serial(
             workspacePath: tempDir,
           }),
         );
-        throw new Error("initConfig did not throw error");
+        throw new Error("determineUserConfig did not throw error");
       } catch (err) {
         t.deepEqual(
           err,
@@ -712,7 +698,7 @@ test.serial("Invalid format of remote config handled correctly", async (t) => {
     const repoReference = "octo-org/codeql-config/config.yaml@main";
     const state = initAllState();
     try {
-      await configUtils.initConfig(
+      await configUtils.determineUserConfig(
         state,
         createTestInitConfigInputs({
           configFile: repoReference,
@@ -720,7 +706,7 @@ test.serial("Invalid format of remote config handled correctly", async (t) => {
           workspacePath: tempDir,
         }),
       );
-      throw new Error("initConfig did not throw error");
+      throw new Error("determineUserConfig did not throw error");
     } catch (err) {
       t.deepEqual(
         err,
@@ -750,6 +736,7 @@ test.serial("No detected languages", async (t) => {
           codeql,
           workspacePath: tempDir,
         }),
+        {},
       );
       throw new Error("initConfig did not throw error");
     } catch (err) {
@@ -774,6 +761,7 @@ test.serial("Unknown languages", async (t) => {
           tempDir,
           workspacePath: tempDir,
         }),
+        {},
       );
       throw new Error("initConfig did not throw error");
     } catch (err) {

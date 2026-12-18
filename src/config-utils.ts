@@ -1097,12 +1097,11 @@ export async function determineUserConfig(
 export async function initConfig(
   actionState: ActionState<["Logger", "Env", "FeatureFlags"]>,
   inputs: InitConfigInputs,
+  userConfig: UserConfig,
 ): Promise<Config> {
   const { logger, features } = actionState;
 
   const repositoryRoot = await getGitRoot(inputs.sourceRoot);
-
-  const userConfig = await determineUserConfig(actionState, inputs);
 
   const config = await initActionState(inputs, userConfig, repositoryRoot);
 

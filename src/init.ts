@@ -16,6 +16,7 @@ import {
 import { GitHubApiDetails } from "./api-client";
 import { CODEQL_VERSION_NO_CREDENTIALS_IN_FILES } from "./cli/version";
 import { CodeQL, setupCodeQL } from "./codeql";
+import type { UserConfig } from "./config/db-config";
 import * as configUtils from "./config-utils";
 import { DocUrl } from "./doc-url";
 import { EnvVar, exportEnvVar } from "./environment";
@@ -79,9 +80,10 @@ export async function initCodeQL(
 export async function initConfig(
   actionState: ActionState<["Logger", "Env", "FeatureFlags"]>,
   inputs: configUtils.InitConfigInputs,
+  userConfig: UserConfig,
 ): Promise<configUtils.Config> {
   return await withGroupAsync("Load language configuration", async () => {
-    return await configUtils.initConfig(actionState, inputs);
+    return await configUtils.initConfig(actionState, inputs, userConfig);
   });
 }
 

@@ -390,6 +390,7 @@ export interface ActionsCacheItem {
 export async function listActionsCaches(
   keyPrefix: string,
   ref?: string,
+  sort?: "created_at" | "last_accessed_at" | "size_in_bytes",
 ): Promise<ActionsCacheItem[]> {
   const repositoryNwo = getRepositoryNwo();
 
@@ -400,6 +401,7 @@ export async function listActionsCaches(
       repo: repositoryNwo.repo,
       key: keyPrefix,
       ref,
+      sort,
     },
   );
 }

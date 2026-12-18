@@ -607,6 +607,13 @@ test("getCredentials always returns ALWAYS_ENABLED_REGISTRY_TYPE credentials for
   }
 });
 
+test("LANGUAGE_TO_REGISTRY_TYPE has an entry for exactly the built-in languages", (t) => {
+  t.deepEqual(
+    Object.keys(startProxyExports.LANGUAGE_TO_REGISTRY_TYPE).sort(),
+    Object.values(BuiltInLanguage).sort(),
+  );
+});
+
 test("getProxyPackage - includes platform in name", (t) => {
   for (const platform of Object.values(BundlePlatform)) {
     t.true(startProxyExports.getProxyPackage(platform).includes(platform));

@@ -453,7 +453,7 @@ export interface PullRequestBranches {
  * we are not analyzing a pull request.
  */
 export function getPullRequestBranches(
-  env: Env = getEnv(),
+  env: ReadOnlyEnv = getEnv(),
 ): PullRequestBranches | undefined {
   const pullRequest = github.context.payload.pull_request;
   if (pullRequest) {
@@ -486,7 +486,7 @@ export function getPullRequestBranches(
 /**
  * Returns whether we are analyzing a pull request.
  */
-export function isAnalyzingPullRequest(env: Env = getEnv()): boolean {
+export function isAnalyzingPullRequest(env: ReadOnlyEnv = getEnv()): boolean {
   return getPullRequestBranches(env) !== undefined;
 }
 

@@ -14,6 +14,7 @@ import {
   RepositoryProperties,
   RepositoryPropertyName,
 } from "../feature-flags/properties";
+import { isAnalyzingDefaultBranch } from "../git-utils";
 import { ConfigurationError, getErrorMessage } from "../util";
 
 import { parseUserConfig, type UserConfigWithMetadata } from "./db-config";
@@ -246,7 +247,7 @@ export function getMaxCacheAgeInHours(
  * @param userConfigFromInput The {@link UserConfigWithMetadata} to potentially cache.
  */
 export async function cacheRemoteConfigFile(
-  action: ActionState<["Base", "Logger"]>,
+  action: ActionState<["Base", "ReadOnlyEnv", "Logger"]>,
   tempDir: string,
   userConfigFromInput: UserConfigWithMetadata,
   maxCacheAgeConfig: string | undefined,
@@ -259,6 +260,14 @@ export async function cacheRemoteConfigFile(
     maxCacheAgeConfig,
   );
   if (maxAgeInHours === undefined) {
+    return;
+  }
+
+  // Don't create caches if we are not analysing the default branch, since they can't be shared with the entire repo.
+  if (!(await isAnalyzingDefaultBranch(action.env, undefined))) {
+    action.logger.debug(
+      "Not caching remote configuration file, because we are not analyzing the default branch.",
+    );
     return;
   }
 

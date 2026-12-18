@@ -481,7 +481,7 @@ async function downloadCacheWithTime(
  * @returns The loaded configuration file along with metadata, if successful.
  */
 export async function loadUserConfig(
-  actionState: ActionState<["Logger", "Env", "FeatureFlags"]>,
+  actionState: ActionState<["Base", "Logger", "Env", "FeatureFlags"]>,
   repositoryProperties: RepositoryProperties,
   configFile: string,
   workspacePath: string,
@@ -1012,7 +1012,7 @@ export async function applyIncrementalAnalysisSettings(
  *          empty `config` value if no configuration was specified.
  */
 export async function determineUserConfig(
-  action: ActionState<["Logger", "Env", "FeatureFlags"]>,
+  action: ActionState<["Base", "Logger", "Env", "FeatureFlags"]>,
   repositoryProperties: RepositoryProperties,
   inputs: InitConfigInputs,
 ): Promise<UserConfigWithMetadata> {

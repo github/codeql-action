@@ -2625,7 +2625,7 @@ test("loadUserConfig - loads local configuration files", async (t) => {
     await withTmpDir(async (tmpDir) => {
       // Construct the test target.
       const loadUserConfig = (
-        actionState: ActionState<["Logger", "Env", "FeatureFlags"]>,
+        actionState: ActionState<["Base", "Logger", "Env", "FeatureFlags"]>,
         filePath: string,
       ) =>
         configUtils.loadUserConfig(

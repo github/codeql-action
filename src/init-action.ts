@@ -798,7 +798,7 @@ async function run(
     // the necessary checks to determine whether this is required and will handle errors.
     if (await features.getValue(Feature.CacheRemoteConfigurationFiles)) {
       await cacheRemoteConfigFile(
-        actionState.logger,
+        actionState,
         config.tempDir,
         userConfigFromInputs,
         repositoryProperties[RepositoryPropertyName.CONFIG_FILE_CACHE],

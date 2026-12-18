@@ -77,6 +77,20 @@ export function getCachingKind(input: string | undefined): CachingKind {
 export const cacheKeyHashLength = 16;
 
 /**
+ * Creates a SHA-256 hash of {@link value} and returns the first {@link cacheKeyHashLength} characters.
+ *
+ * @param value The string value to compute the hash for.
+ * @returns A short SHA-256 hash (first {@link cacheKeyHashLength} characters) of the components
+ */
+export function hashForCacheKey(value: string): string {
+  return crypto
+    .createHash("sha256")
+    .update(value)
+    .digest("hex")
+    .substring(0, cacheKeyHashLength);
+}
+
+/**
  * Creates a SHA-256 hash of the cache key components to ensure uniqueness
  * while keeping the cache key length manageable.
  *
@@ -93,11 +107,7 @@ export function createCacheKeyHash(components: Record<string, any>): string {
   // ordering as the original (assuming the object is completely
   // JSON-serializable)."
   const componentsJson = JSON.stringify(components);
-  return crypto
-    .createHash("sha256")
-    .update(componentsJson)
-    .digest("hex")
-    .substring(0, cacheKeyHashLength);
+  return hashForCacheKey(componentsJson);
 }
 
 /** Determines whether dependency caching is enabled. */

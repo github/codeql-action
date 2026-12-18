@@ -12,6 +12,11 @@ export enum Feature {
   /** Controls whether we allow multiple values for the `analysis-kinds` input. */
   AllowMultipleAnalysisKinds = "allow_multiple_analysis_kinds",
   /**
+   * Controls whether remote configuration files are cached and we try to restore them
+   * from a cache if possible.
+   */
+  CacheRemoteConfigurationFiles = "cache_remote_config_files",
+  /**
    * Whether to check for unsupported traced analysis. Primarily intended as an override to disable
    * the check if it causes problems somehow.
    */

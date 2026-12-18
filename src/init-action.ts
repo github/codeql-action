@@ -28,8 +28,11 @@ import {
   shouldRestoreCache,
 } from "./caching-utils";
 import { CodeQL } from "./codeql";
-import { parseUserConfig } from "./config/db-config";
-import { getConfigFileInput } from "./config/file";
+import {
+  parseUserConfig,
+  type UserConfigWithMetadata,
+} from "./config/db-config";
+import { cacheRemoteConfigFile, getConfigFileInput } from "./config/file";
 import { ComputedInput, getToolsInput } from "./config/inputs";
 import * as configUtils from "./config-utils";
 import {
@@ -49,6 +52,7 @@ import { Feature, FeatureEnablement, initFeatures } from "./feature-flags";
 import {
   loadRepositoryProperties,
   RepositoryPropertyName,
+  type RepositoryProperties,
 } from "./feature-flags/properties";
 import * as github from "./github";
 import {
@@ -217,6 +221,8 @@ async function run(
   const logger = actionState.logger;
 
   let apiDetails: GitHubApiCombinedDetails;
+  let repositoryProperties: RepositoryProperties | undefined;
+  let userConfigFromInputs: UserConfigWithMetadata | undefined;
   let config: configUtils.Config | undefined;
   let configFile: string | undefined;
   let codeql: CodeQL;
@@ -258,7 +264,7 @@ async function run(
       repositoryNwo,
       logger,
     );
-    const repositoryProperties = repositoryPropertiesResult.orElse({});
+    repositoryProperties = repositoryPropertiesResult.orElse({});
 
     actionState.env.export(EnvVar.INIT_ACTION_HAS_RUN, "true");
 
@@ -388,7 +394,7 @@ async function run(
       repositoryProperties,
     );
 
-    config = await initConfig(actionStateWithFeatures, {
+    const inputs: configUtils.InitConfigInputs = {
       analysisKinds,
       languagesInput: getOptionalInput("languages"),
       queriesInput,
@@ -420,7 +426,18 @@ async function run(
       repositoryProperties,
       enableFileCoverageInformation: fileCoverageResult.enabled,
       logger,
-    });
+    };
+    userConfigFromInputs = await configUtils.determineUserConfig(
+      actionStateWithFeatures,
+      repositoryProperties,
+      inputs,
+    );
+
+    config = await initConfig(
+      actionStateWithFeatures,
+      inputs,
+      userConfigFromInputs.config,
+    );
 
     await checkRunnerSupportsTracedAnalysis(
       actionStateWithFeatures,
@@ -776,6 +793,17 @@ async function run(
     // Move diagnostics to the database that we previously kept in a temporary location
     // because the database did not exist until now
     flushDiagnostics(actionState, config);
+
+    // Cache the user configuration if required. The `cacheRemoteConfigFile` function handles
+    // the necessary checks to determine whether this is required and will handle errors.
+    if (await features.getValue(Feature.CacheRemoteConfigurationFiles)) {
+      await cacheRemoteConfigFile(
+        actionState,
+        config.tempDir,
+        userConfigFromInputs,
+        repositoryProperties[RepositoryPropertyName.CONFIG_FILE_CACHE],
+      );
+    }
 
     // We save the config here instead of at the end of `initConfig` because we
     // may have updated the config returned from `initConfig`, e.g. to revert to

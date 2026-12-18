@@ -14,6 +14,7 @@ export const GITHUB_CODEQL_PROPERTY_PREFIX = "github-codeql-";
  */
 export enum RepositoryPropertyName {
   CONFIG_FILE = "github-codeql-config-file",
+  CONFIG_FILE_CACHE = "github-codeql-config-file-cache",
   DISABLE_OVERLAY = "github-codeql-disable-overlay",
   EXTRA_QUERIES = "github-codeql-extra-queries",
   FILE_COVERAGE_ON_PRS = "github-codeql-file-coverage-on-prs",
@@ -23,6 +24,7 @@ export enum RepositoryPropertyName {
 /** Parsed types of the known repository properties. */
 export type AllRepositoryProperties = {
   [RepositoryPropertyName.CONFIG_FILE]: string;
+  [RepositoryPropertyName.CONFIG_FILE_CACHE]: string;
   [RepositoryPropertyName.DISABLE_OVERLAY]: boolean;
   [RepositoryPropertyName.EXTRA_QUERIES]: string;
   [RepositoryPropertyName.FILE_COVERAGE_ON_PRS]: boolean;
@@ -35,6 +37,7 @@ export type RepositoryProperties = Partial<AllRepositoryProperties>;
 /** Maps known repository properties to the type we expect to get from the API. */
 export type RepositoryPropertyApiType = {
   [RepositoryPropertyName.CONFIG_FILE]: string;
+  [RepositoryPropertyName.CONFIG_FILE_CACHE]: string;
   [RepositoryPropertyName.DISABLE_OVERLAY]: string;
   [RepositoryPropertyName.EXTRA_QUERIES]: string;
   [RepositoryPropertyName.FILE_COVERAGE_ON_PRS]: string;
@@ -84,6 +87,7 @@ const repositoryPropertyParsers: {
   [K in RepositoryPropertyName]: PropertyInfo<K>;
 } = {
   [RepositoryPropertyName.CONFIG_FILE]: stringProperty,
+  [RepositoryPropertyName.CONFIG_FILE_CACHE]: stringProperty,
   [RepositoryPropertyName.DISABLE_OVERLAY]: booleanProperty,
   [RepositoryPropertyName.EXTRA_QUERIES]: stringProperty,
   [RepositoryPropertyName.FILE_COVERAGE_ON_PRS]: booleanProperty,

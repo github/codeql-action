@@ -375,3 +375,31 @@ test("getAuthorizationHeaderFor - returns undefined if url is not allowed", (t) 
     undefined,
   );
 });
+
+test("checkedActionsCacheItems - returns expected objects", (t) => {
+  const results = api.checkedActionsCacheItems(new RecordingLogger(), [
+    {
+      id: 505,
+      ref: "refs/heads/main",
+      key: "Linux-node-958aff96db2d75d67787d1e634ae70b659de937b",
+      version:
+        "73885106f58cc52a7df9ec4d4a5622a5614813162cb516c759a30af6bf56e6f0",
+      last_accessed_at: "2019-01-24T22:45:36.000Z",
+      created_at: "2019-01-24T22:45:36.000Z",
+      size_in_bytes: 1024,
+    },
+  ]);
+
+  t.deepEqual(results, [
+    {
+      id: 505,
+      ref: "refs/heads/main",
+      key: "Linux-node-958aff96db2d75d67787d1e634ae70b659de937b",
+      version:
+        "73885106f58cc52a7df9ec4d4a5622a5614813162cb516c759a30af6bf56e6f0",
+      last_accessed_at: "2019-01-24T22:45:36.000Z",
+      created_at: new Date("2019-01-24T22:45:36.000Z"),
+      size_in_bytes: 1024,
+    },
+  ]);
+});

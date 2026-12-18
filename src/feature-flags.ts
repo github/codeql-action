@@ -104,6 +104,11 @@ export const featureConfig = {
     envVar: "CODEQL_ACTION_ALLOW_MULTIPLE_ANALYSIS_KINDS",
     minimumVersion: undefined,
   },
+  [Feature.CacheRemoteConfigurationFiles]: {
+    defaultValue: false,
+    envVar: "CODEQL_ACTION_CACHE_REMOTE_CONFIG_FILES",
+    minimumVersion: undefined,
+  },
   [Feature.CheckUnsupportedTracedAnalysis]: {
     defaultValue: false,
     envVar: "CODEQL_ACTION_CHECK_UNSUPPORTED_TRACED_ANALYSIS",

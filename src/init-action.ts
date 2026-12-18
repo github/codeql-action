@@ -421,7 +421,7 @@ async function run(
       enableFileCoverageInformation: fileCoverageResult.enabled,
       logger,
     };
-    const userConfig = await configUtils.determineUserConfig(
+    const userConfigFromInputs = await configUtils.determineUserConfig(
       actionStateWithFeatures,
       inputs,
     );
@@ -429,7 +429,7 @@ async function run(
     config = await initConfig(
       actionStateWithFeatures,
       inputs,
-      userConfig.config,
+      userConfigFromInputs.config,
     );
 
     await checkRunnerSupportsTracedAnalysis(

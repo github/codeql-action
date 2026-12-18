@@ -131,6 +131,10 @@ export async function getRemoteConfig(
       );
 
       return { config, source: "remote", address: configFile };
+    } else {
+      actionState.logger.debug(
+        "No cached remote configuration file was restored, continuing to fetch it from the source.",
+      );
     }
   }
 

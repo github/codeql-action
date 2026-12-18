@@ -377,6 +377,9 @@ export interface ActionsCacheItem {
   id?: number;
   key?: string;
   size_in_bytes?: number;
+  ref?: string;
+  version?: string;
+  last_accessed_at?: string;
 }
 
 /**

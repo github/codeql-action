@@ -2657,9 +2657,11 @@ test("loadUserConfig - loads local configuration files", async (t) => {
 
 test.serial("loadUserConfig - loads remote configuration files", async (t) => {
   await withTmpDir(async (tmpDir) => {
-    const getRemoteConfig = sinon
-      .stub(file, "getRemoteConfig")
-      .resolves({ source: "remote", config: {} });
+    const getRemoteConfig = sinon.stub(file, "getRemoteConfig").resolves({
+      source: "remote",
+      config: {},
+      address: `${file.REMOTE_PATH_PREFIX}repo:file`,
+    });
 
     const remoteAddress = "owner/repo/file@ref";
     await callee(configUtils.loadUserConfig)
@@ -2667,6 +2669,7 @@ test.serial("loadUserConfig - loads remote configuration files", async (t) => {
       .passes(t.deepEqual, {
         source: "remote",
         config: {},
+        address: `${file.REMOTE_PATH_PREFIX}repo:file`,
       } satisfies UserConfigWithMetadata);
 
     t.true(
@@ -2683,9 +2686,11 @@ test.serial(
   "loadUserConfig - loads remote configuration files (new format, partial)",
   async (t) => {
     await withTmpDir(async (tmpDir) => {
-      const getRemoteConfig = sinon
-        .stub(file, "getRemoteConfig")
-        .resolves({ source: "remote", config: {} });
+      const getRemoteConfig = sinon.stub(file, "getRemoteConfig").resolves({
+        source: "remote",
+        config: {},
+        address: `${file.REMOTE_PATH_PREFIX}repo:file`,
+      } satisfies UserConfigWithMetadata);
 
       // Construct the basic test target.
       const target = callee(configUtils.loadUserConfig).withDefaultActionsEnv();
@@ -2699,7 +2704,8 @@ test.serial(
           await targetWithArgs.passes(t.deepEqual, {
             source: "remote",
             config: {},
-          });
+            address: `${file.REMOTE_PATH_PREFIX}repo:file`,
+          } satisfies UserConfigWithMetadata);
 
           // And `getRemoteConfig` should have been called exactly once.
           t.is(getRemoteConfig.callCount, 1);

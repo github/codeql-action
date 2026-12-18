@@ -135,5 +135,5 @@ export async function getRemoteConfig(
     validateConfig,
   );
 
-  return { config, source: "remote" };
+  return { config, source: "remote", address: configFile };
 }

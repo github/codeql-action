@@ -89,7 +89,12 @@ export interface UserConfig {
 /** A {@link UserConfig} along with metadata indicating where the configuration came from. */
 export type UserConfigWithMetadata =
   | {
-      source: "none" | "remote" | "local" | "input";
+      source: "none" | "local" | "input";
+      config: UserConfig;
+    }
+  | {
+      source: "remote";
+      address: string;
       config: UserConfig;
     }
   | {

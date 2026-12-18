@@ -7,7 +7,7 @@ import * as yaml from "js-yaml";
 import { ActionState, type Logger } from "../action-common";
 import { AnalysisKind } from "../analyses";
 import * as api from "../api-client";
-import { hashForCacheKey } from "../caching-utils";
+import { createCacheKeyHash, hashForCacheKey } from "../caching-utils";
 import * as errorMessages from "../error-messages";
 import { Feature } from "../feature-flags";
 import {
@@ -237,6 +237,9 @@ export function getMaxCacheAgeInHours(
   return maxAgeInHours;
 }
 
+/** An hour in ms. */
+export const HOUR_MS = 60 * 60 * 1000;
+
 /**
  * Caches {@link userConfigFromInput} if it was obtained from a remote configuration file.
  *
@@ -313,13 +316,23 @@ export async function cacheRemoteConfigFile(
     fs.writeFileSync(remoteConfigFileOnDisk, userConfigAsYaml, "utf-8");
 
     // Compute a hash for the contents of the configuration file, to avoid duplicating the
-    // same cache in store operations if multiple workflows try to store it.
-    const contentsHash = hashForCacheKey(userConfigAsYaml);
+    // same cache in store operations if multiple workflows try to store it. We include the
+    // `maxAgeInHours` so that changes to the configuration result in a different hash.
+    const contentsHash = createCacheKeyHash({
+      userConfigAsYaml,
+      maxAgeInHours,
+    });
+
+    // Calculate a bucket to append to the cache key. Because the cache TTL we accept may
+    // be shorter than the actual cache TTL in the GHA cache, we may have to store an otherwise
+    // identical cache again (to refresh the `created_at` timestamp), which would not be possible
+    // unless we include a component in the cache key that will be different next time we attempt it.
+    const bucket = Math.floor(Date.now() / (maxAgeInHours * HOUR_MS));
 
     // Try to save the cache.
     await cache.saveCache(
       [remoteConfigFileOnDisk],
-      `${getRemoteConfigCacheKeyBase(action)}-${remoteAddressHash}-${contentsHash}`,
+      `${getRemoteConfigCacheKeyBase(action)}-${remoteAddressHash}-${contentsHash}-${bucket}`,
       {},
       true,
     );
@@ -329,9 +342,6 @@ export async function cacheRemoteConfigFile(
     );
   }
 }
-
-/** An hour in ms. */
-export const HOUR_MS = 60 * 60 * 1000;
 
 /**
  * Attempts to restore a remote configuration file from the GHA cache.

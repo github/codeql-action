@@ -333,8 +333,6 @@ export async function cacheRemoteConfigFile(
     await cache.saveCache(
       [remoteConfigFileOnDisk],
       `${getRemoteConfigCacheKeyBase(action)}-${remoteAddressHash}-${contentsHash}-${bucket}`,
-      {},
-      true,
     );
   } catch (err) {
     action.logger.info(
@@ -424,8 +422,6 @@ export async function restoreRemoteConfigFile(
       [remoteConfigFileOnDisk],
       remoteConfigFileCache.key,
       [remoteConfigFileCache.key],
-      {},
-      true,
     );
 
     // The cache may have gone away between checking the list of available caches and trying to restore it,

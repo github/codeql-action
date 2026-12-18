@@ -373,6 +373,9 @@ export async function restoreRemoteConfigFile(
 
     const availableCaches = await api.listActionsCaches(
       `${getRemoteConfigCacheKeyBase(action)}-${remoteAddressHash}-`,
+      // We pass no ref, because we want to be able to access arbitrary caches that
+      // might be available to us. We only ever store caches for the default branch, so
+      // they should all be accessible to us.
       undefined,
       "created_at",
     );
@@ -421,6 +424,7 @@ export async function restoreRemoteConfigFile(
     const hitKey = await cache.restoreCache(
       [remoteConfigFileOnDisk],
       remoteConfigFileCache.key,
+      // We repeat the primary restore key here for compatibility with third-party systems.
       [remoteConfigFileCache.key],
     );
 

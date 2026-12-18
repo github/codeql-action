@@ -28,8 +28,11 @@ import {
   shouldRestoreCache,
 } from "./caching-utils";
 import { CodeQL } from "./codeql";
-import { parseUserConfig } from "./config/db-config";
-import { getConfigFileInput } from "./config/file";
+import {
+  parseUserConfig,
+  type UserConfigWithMetadata,
+} from "./config/db-config";
+import { cacheRemoteConfigFile, getConfigFileInput } from "./config/file";
 import { ComputedInput, getToolsInput } from "./config/inputs";
 import * as configUtils from "./config-utils";
 import {
@@ -217,6 +220,7 @@ async function run(
   const logger = actionState.logger;
 
   let apiDetails: GitHubApiCombinedDetails;
+  let userConfigFromInputs: UserConfigWithMetadata | undefined;
   let config: configUtils.Config | undefined;
   let configFile: string | undefined;
   let codeql: CodeQL;
@@ -421,7 +425,7 @@ async function run(
       enableFileCoverageInformation: fileCoverageResult.enabled,
       logger,
     };
-    const userConfigFromInputs = await configUtils.determineUserConfig(
+    userConfigFromInputs = await configUtils.determineUserConfig(
       actionStateWithFeatures,
       inputs,
     );
@@ -786,6 +790,16 @@ async function run(
     // Move diagnostics to the database that we previously kept in a temporary location
     // because the database did not exist until now
     flushDiagnostics(actionState, config);
+
+    // Cache the user configuration if required. The `cacheRemoteConfigFile` function handles
+    // the necessary checks to determine whether this is required and will handle errors.
+    if (await features.getValue(Feature.CacheRemoteConfigurationFiles)) {
+      await cacheRemoteConfigFile(
+        actionState.logger,
+        config.tempDir,
+        userConfigFromInputs,
+      );
+    }
 
     // We save the config here instead of at the end of `initConfig` because we
     // may have updated the config returned from `initConfig`, e.g. to revert to

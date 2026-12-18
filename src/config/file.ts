@@ -130,7 +130,7 @@ export async function getRemoteConfig(
         validateConfig,
       );
 
-      return { config, source: "remote", address: configFile };
+      return { config, source: "remote", address: configFile, fromCache: true };
     } else {
       actionState.logger.debug(
         "No cached remote configuration file was restored, continuing to fetch it from the source.",
@@ -266,6 +266,14 @@ export async function cacheRemoteConfigFile(
   if (relevantUserConfig.source !== "remote") {
     logger.debug(
       `Not caching user configuration from source '${relevantUserConfig.source}'.`,
+    );
+    return;
+  }
+
+  // Do not cache configurations that were restored from a cache.
+  if (relevantUserConfig.fromCache) {
+    logger.debug(
+      "Not caching remote configuration file, because it was already restored from a cache.",
     );
     return;
   }

@@ -96,6 +96,7 @@ export type UserConfigWithMetadata =
       source: "remote";
       address: string;
       config: UserConfig;
+      fromCache?: boolean;
     }
   | {
       source: "merged";

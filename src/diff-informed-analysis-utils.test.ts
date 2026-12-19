@@ -505,3 +505,51 @@ test.serial("getDiffRanges: malformed thunk header", async (t) => {
   const diffRanges = runGetDiffRanges(2, ["@@ 30 +50,2 @@", "+1", "+2"]);
   t.deepEqual(diffRanges, undefined);
 });
+
+test.serial(
+  "getDiffRanges: compare API reports more additions than the patch",
+  (t) => {
+    const result = exportedForTesting.getDiffRanges(
+      {
+        filename: "test.txt",
+        changes: 2,
+        additions: 2,
+        patch: "@@ -0,0 +1,2 @@\n+first",
+      },
+      new RecordingLogger(),
+    );
+    t.deepEqual(result, [{ path: "test.txt", startLine: 0, endLine: 0 }]);
+  },
+);
+
+test.serial("getDiffRanges: verified edits keep their precise ranges", (t) => {
+  const result = exportedForTesting.getDiffRanges(
+    {
+      filename: "test.txt",
+      changes: 4,
+      additions: 3,
+      patch: "@@ -1 +1,2 @@\n-old\n+new\n+another\n@@ -8,0 +10 @@\n+last",
+    },
+    new RecordingLogger(),
+  );
+  t.deepEqual(result, [
+    { path: "test.txt", startLine: 1, endLine: 2 },
+    { path: "test.txt", startLine: 10, endLine: 10 },
+  ]);
+});
+
+test.serial(
+  "getDiffRanges: additions outside a hunk trigger whole-file coverage",
+  (t) => {
+    const result = exportedForTesting.getDiffRanges(
+      {
+        filename: "test.txt",
+        changes: 2,
+        additions: 2,
+        patch: "@@ -0,0 +1 @@\n+first\n+outside",
+      },
+      new RecordingLogger(),
+    );
+    t.deepEqual(result, [{ path: "test.txt", startLine: 0, endLine: 0 }]);
+  },
+);

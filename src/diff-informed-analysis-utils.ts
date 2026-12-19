@@ -326,6 +326,12 @@ function getDiffRanges(
   // Cross-check against the compare API count and a hunk-bounded walk.
   // Never narrow analysis to a partial or inconsistent set of additions.
   if (fileDiff.additions !== undefined) {
+    const inconsistentPatch = () => {
+      logger.warning(
+        "Inconsistent patch coordinates, using whole-file coverage.",
+      );
+      return [{ path: fileDiff.filename, startLine: 0, endLine: 0 }];
+    };
     let seen = 0;
     let index = 0;
     let offset = 0;
@@ -333,7 +339,7 @@ function getDiffRanges(
       if (row.type !== "added") continue;
       const range = diffRanges[index];
       if (!range || range.startLine + offset !== row.newLine) {
-        return [{ path: fileDiff.filename, startLine: 0, endLine: 0 }];
+        return inconsistentPatch();
       }
       seen++;
       offset++;
@@ -343,10 +349,7 @@ function getDiffRanges(
       }
     }
     if (seen !== fileDiff.additions || index !== diffRanges.length) {
-      logger.warning(
-        "Inconsistent patch coordinates, using whole-file coverage.",
-      );
-      return [{ path: fileDiff.filename, startLine: 0, endLine: 0 }];
+      return inconsistentPatch();
     }
   }
   return diffRanges;

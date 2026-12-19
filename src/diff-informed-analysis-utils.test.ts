@@ -553,3 +553,22 @@ test.serial(
     t.deepEqual(result, [{ path: "test.txt", startLine: 0, endLine: 0 }]);
   },
 );
+
+test.serial("getDiffRanges: warn when hunk coordinates disagree", (t) => {
+  const logger = new RecordingLogger();
+  const ranges = exportedForTesting.getDiffRanges(
+    {
+      filename: "test.txt",
+      changes: 2,
+      additions: 2,
+      patch: "@@ -0,0 +1 @@\n+first\n+outside\n@@ -5,0 +7 @@\n+last",
+    },
+    logger,
+  );
+  t.deepEqual(ranges, [{ path: "test.txt", startLine: 0, endLine: 0 }]);
+  t.true(
+    logger.hasMessage(
+      "Inconsistent patch coordinates, using whole-file coverage.",
+    ),
+  );
+});

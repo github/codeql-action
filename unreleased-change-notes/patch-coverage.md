@@ -1,0 +1,1 @@
+- Diff-informed analysis falls back to whole-file coverage when patch coordinates disagree with the additions reported by the compare API.

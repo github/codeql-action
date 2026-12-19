@@ -1,5 +1,7 @@
 import * as fs from "fs";
 
+import { patchCoordinates } from "@mattbusel/throng-review/coordinates";
+
 import * as actionsUtil from "./actions-util";
 import type { PullRequestBranches } from "./actions-util";
 import { getApiClient, getGitHubVersion } from "./api-client";
@@ -16,6 +18,7 @@ import { getErrorMessage, GitHubVariant, satisfiesGHESVersion } from "./util";
 interface FileDiff {
   filename: string;
   changes: number;
+  additions?: number;
   // A patch may be absent if the file is binary, if the file diff is too large,
   // or if the file is unchanged.
   patch?: string | undefined;
@@ -318,6 +321,35 @@ function getDiffRanges(
       // An unchanged context line advances the current line number.
       currentLine++;
       continue;
+    }
+  }
+  // Cross-check against the compare API count and a hunk-bounded walk.
+  // Never narrow analysis to a partial or inconsistent set of additions.
+  if (fileDiff.additions !== undefined) {
+    const inconsistentPatch = () => {
+      logger.warning(
+        "Inconsistent patch coordinates, using whole-file coverage.",
+      );
+      return [{ path: fileDiff.filename, startLine: 0, endLine: 0 }];
+    };
+    let seen = 0;
+    let index = 0;
+    let offset = 0;
+    for (const row of patchCoordinates(fileDiff.patch)) {
+      if (row.type !== "added") continue;
+      const range = diffRanges[index];
+      if (!range || range.startLine + offset !== row.newLine) {
+        return inconsistentPatch();
+      }
+      seen++;
+      offset++;
+      if (row.newLine === range.endLine) {
+        index++;
+        offset = 0;
+      }
+    }
+    if (seen !== fileDiff.additions || index !== diffRanges.length) {
+      return inconsistentPatch();
     }
   }
   return diffRanges;

@@ -7,6 +7,7 @@ import { getApiClient } from "./api-client";
 import type { ReleaseVersion } from "./cli/version";
 import type { CodeQL } from "./codeql";
 import * as defaults from "./defaults.json";
+import { getErrorMessage, isErrnoException } from "./errors";
 import { Feature } from "./feature-flags/features";
 import { Logger } from "./logging";
 import {
@@ -89,6 +90,8 @@ export type FeatureConfig = {
    * Prefer using `ToolsFeature`s for future flags.
    */
   minimumVersion: ReleaseVersion | undefined;
+  /** Optional log message when the minimum CLI version check disables this feature. */
+  minimumVersionNotMetMessage?: string;
   /** Required tools feature, if applicable. */
   toolsFeature?: ToolsFeature;
 };
@@ -369,6 +372,15 @@ export type FeatureWithoutCLI = {
     : K;
 }[keyof typeof featureConfig];
 
+export enum FeatureValueReason {
+  Enabled = "enabled",
+  DisabledByEnvironment = "disabled-by-environment",
+  MinimumCliVersionNotMet = "minimum-cli-version-not-met",
+  RequiredToolsFeatureNotSupported = "required-tools-feature-not-supported",
+  DisabledByApi = "disabled-by-api",
+  DisabledByDefault = "disabled-by-default",
+}
+
 export interface FeatureEnablement {
   /**
    * Returns the set of default CodeQL CLI versions to consider, sorted from
@@ -380,6 +392,12 @@ export interface FeatureEnablement {
   ): Promise<CodeQLDefaultVersionInfo>;
   getValue(feature: FeatureWithoutCLI): Promise<boolean>;
   getValue(feature: Feature, codeql: CodeQL): Promise<boolean>;
+  /**
+   * Returns the outcome of the first decisive enablement check without emitting
+   * the one-time notification. A CLI check can disable a feature before the API is consulted.
+   */
+  getValueReason(feature: FeatureWithoutCLI): Promise<FeatureValueReason>;
+  getValueReason(feature: Feature, codeql: CodeQL): Promise<FeatureValueReason>;
 }
 
 /**
@@ -397,7 +415,10 @@ export const FEATURE_FLAGS_FILE_NAME = "cached-feature-flags.json";
  * consulting the GitHub API.
  */
 class OfflineFeatures implements FeatureEnablement {
-  constructor(protected readonly logger: Logger) {}
+  constructor(
+    private readonly tempDir: string,
+    protected readonly logger: Logger,
+  ) {}
 
   async getEnabledDefaultCliVersions(
     _variant: util.GitHubVariant,
@@ -416,35 +437,56 @@ class OfflineFeatures implements FeatureEnablement {
     return featureConfig[feature] satisfies FeatureConfig;
   }
 
-  /**
-   * Determines whether `feature` is enabled without consulting the GitHub API.
-   *
-   * @param feature The feature to check.
-   * @param codeql An optional CodeQL object. If provided, and a `minimumVersion` is specified for the
-   *        feature, the version of the CodeQL CLI will be checked against the minimum version.
-   *        If the version is less than the minimum version, the feature will be considered
-   *        disabled. If not provided, and a `minimumVersion` is specified for the feature, then
-   *        this function will throw.
-   * @returns true if the feature is enabled, false otherwise.
-   *
-   * @throws if a `minimumVersion` is specified for the feature, and `codeql` is not provided.
-   */
   async getValue(feature: Feature, codeql?: CodeQL): Promise<boolean> {
-    const offlineValue = await this.getOfflineValue(feature, codeql);
-    if (offlineValue !== undefined) {
-      return offlineValue;
+    const reason = await this.getValueReason(feature, codeql);
+    if (reason === FeatureValueReason.MinimumCliVersionNotMet) {
+      this.notifyUserFeatureWasDisabled(feature);
+    }
+    return reason === FeatureValueReason.Enabled;
+  }
+
+  async getValueReason(
+    feature: Feature,
+    codeql?: CodeQL,
+  ): Promise<FeatureValueReason> {
+    return (
+      (await this.getOfflineValueReason(feature, codeql)) ??
+      (await this.getConfiguredValueReason(feature))
+    );
+  }
+
+  private notifyUserFeatureWasDisabled(feature: Feature): void {
+    // The job temp directory is shared by action steps, unlike these evaluator instances.
+    // Exclusive creation lets only one caller claim the notification, even across processes.
+    const marker = path.join(
+      this.tempDir,
+      `codeql-feature-disabled-${feature}`,
+    );
+    try {
+      fs.writeFileSync(marker, "", { flag: "wx" });
+    } catch (error) {
+      if (!isErrnoException(error) || error.code !== "EEXIST") {
+        this.logger.debug(
+          `Could not record the disabled feature notification for ${feature}: ${getErrorMessage(error)}`,
+        );
+      }
+      return;
     }
 
-    return this.getDefaultValue(feature);
+    const config = this.getFeatureConfig(feature);
+    this.logger.info(
+      config.minimumVersionNotMetMessage ??
+        `Feature ${feature} is disabled because it requires CodeQL CLI version ${config.minimumVersion} or later.`,
+    );
   }
 
   /**
    * Determines whether `feature` is enabled using the CLI and environment variables.
    */
-  protected async getOfflineValue(
+  private async getOfflineValueReason(
     feature: Feature,
     codeql?: CodeQL,
-  ): Promise<boolean | undefined> {
+  ): Promise<FeatureValueReason | undefined> {
     const config = this.getFeatureConfig(feature);
 
     if (!codeql && config.minimumVersion) {
@@ -465,18 +507,14 @@ class OfflineFeatures implements FeatureEnablement {
       this.logger.debug(
         `Feature ${feature} is disabled via the environment variable ${config.envVar}.`,
       );
-      return false;
+      return FeatureValueReason.DisabledByEnvironment;
     }
 
     // Never use this feature if the CLI version explicitly can't support it.
     const minimumVersion = config.minimumVersion;
     if (codeql && minimumVersion) {
       if (!(await codeql.isVersionAtLeast(minimumVersion))) {
-        this.logger.debug(
-          `Feature ${feature} is disabled because the CodeQL CLI version is older than the minimum ` +
-            `version ${minimumVersion}.`,
-        );
-        return false;
+        return FeatureValueReason.MinimumCliVersionNotMet;
       } else {
         this.logger.debug(
           `CodeQL CLI version ${
@@ -493,7 +531,7 @@ class OfflineFeatures implements FeatureEnablement {
           `Feature ${feature} is disabled because the CodeQL CLI version does not support the ` +
             `required tools feature ${toolsFeature}.`,
         );
-        return false;
+        return FeatureValueReason.RequiredToolsFeatureNotSupported;
       } else {
         this.logger.debug(
           `CodeQL CLI version ${
@@ -508,14 +546,16 @@ class OfflineFeatures implements FeatureEnablement {
       this.logger.debug(
         `Feature ${feature} is enabled via the environment variable ${config.envVar}.`,
       );
-      return true;
+      return FeatureValueReason.Enabled;
     }
 
     return undefined;
   }
 
-  /** Gets the default value of `feature`. */
-  protected async getDefaultValue(feature: Feature): Promise<boolean> {
+  /** Determines the outcome when no local override or CLI requirement decided it. */
+  protected async getConfiguredValueReason(
+    feature: Feature,
+  ): Promise<FeatureValueReason> {
     const config = this.getFeatureConfig(feature);
     const defaultValue = config.defaultValue;
     this.logger.debug(
@@ -523,7 +563,9 @@ class OfflineFeatures implements FeatureEnablement {
         defaultValue ? "enabled" : "disabled"
       } due to its default value.`,
     );
-    return defaultValue;
+    return defaultValue
+      ? FeatureValueReason.Enabled
+      : FeatureValueReason.DisabledByDefault;
   }
 }
 
@@ -536,7 +578,7 @@ class Features extends OfflineFeatures {
   private gitHubFeatureFlags: GitHubFeatureFlags;
 
   constructor(repositoryNwo: RepositoryNwo, tempDir: string, logger: Logger) {
-    super(logger);
+    super(tempDir, logger);
 
     this.gitHubFeatureFlags = new GitHubFeatureFlags(
       repositoryNwo,
@@ -554,25 +596,9 @@ class Features extends OfflineFeatures {
     return super.getEnabledDefaultCliVersions(variant);
   }
 
-  /**
-   *
-   * @param feature The feature to check.
-   * @param codeql An optional CodeQL object. If provided, and a `minimumVersion` is specified for the
-   *        feature, the version of the CodeQL CLI will be checked against the minimum version.
-   *        If the version is less than the minimum version, the feature will be considered
-   *        disabled. If not provided, and a `minimumVersion` is specified for the feature, then
-   *        this function will throw.
-   * @returns true if the feature is enabled, false otherwise.
-   *
-   * @throws if a `minimumVersion` is specified for the feature, and `codeql` is not provided.
-   */
-  async getValue(feature: Feature, codeql?: CodeQL): Promise<boolean> {
-    // Check whether the feature is enabled locally.
-    const offlineValue = await this.getOfflineValue(feature, codeql);
-    if (offlineValue !== undefined) {
-      return offlineValue;
-    }
-
+  protected async getConfiguredValueReason(
+    feature: Feature,
+  ): Promise<FeatureValueReason> {
     // Ask the GitHub API if the feature is enabled.
     const apiValue = await this.gitHubFeatureFlags.getValue(feature);
     if (apiValue !== undefined) {
@@ -581,11 +607,13 @@ class Features extends OfflineFeatures {
           apiValue ? "enabled" : "disabled"
         } via the GitHub API.`,
       );
-      return apiValue;
+      return apiValue
+        ? FeatureValueReason.Enabled
+        : FeatureValueReason.DisabledByApi;
     }
 
     // Return the default value.
-    return this.getDefaultValue(feature);
+    return super.getConfiguredValueReason(feature);
   }
 }
 
@@ -838,7 +866,7 @@ export function initFeatures(
     logger.debug(
       "Not running against github.com. Using default values for all features.",
     );
-    return new OfflineFeatures(logger);
+    return new OfflineFeatures(tempDir, logger);
   } else {
     return new Features(repositoryNwo, tempDir, logger);
   }

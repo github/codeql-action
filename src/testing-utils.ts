@@ -30,6 +30,7 @@ import {
   Feature,
   featureConfig,
   FeatureEnablement,
+  FeatureValueReason,
 } from "./feature-flags";
 import { joinMessageStrings, Loggable, LoggableError, Logger } from "./logging";
 import { OverlayDatabaseMode } from "./overlay/overlay-database-mode";
@@ -947,6 +948,10 @@ export function createFeatures(enabledFeatures: Feature[]): FeatureEnablement {
     getValue: async (feature) => {
       return enabledFeatures.includes(feature as Feature);
     },
+    getValueReason: async (feature) =>
+      enabledFeatures.includes(feature as Feature)
+        ? FeatureValueReason.Enabled
+        : FeatureValueReason.DisabledByDefault,
   };
 }
 

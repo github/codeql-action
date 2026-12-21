@@ -212,13 +212,15 @@ test.serial(
       // A features implementation whose getValue rejects, simulating an
       // unexpected failure when determining whether diff-informed analysis
       // should run.
+      const failLookup = async () => {
+        throw new Error("feature flag lookup failed");
+      };
       const features: FeatureEnablement = {
         getEnabledDefaultCliVersions: async () => {
           throw new Error("not implemented");
         },
-        getValue: async () => {
-          throw new Error("feature flag lookup failed");
-        },
+        getValue: failLookup,
+        getValueReason: failLookup,
       };
 
       const result = await prepareDiffInformedAnalysis(

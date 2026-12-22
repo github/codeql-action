@@ -186,7 +186,7 @@ const defaultLanguageVersions = {
   go: ">=1.21.0",
   java: "17",
   python: "3.13",
-  csharp: "9.x",
+  csharp: "9.0.103",
 } as const satisfies Partial<Record<BuiltInLanguage, string>>;
 
 /** A mapping from known input names to their specifications. */

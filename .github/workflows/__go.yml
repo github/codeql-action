@@ -14,7 +14,7 @@ on:
         type: string
         description: The version of .NET to install
         required: false
-        default: 9.x
+        default: 9.0.103
       go-version:
         type: string
         description: The version of Go to install

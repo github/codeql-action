@@ -24,14 +24,14 @@ on:
         type: string
         description: The version of .NET to install
         required: false
-        default: 9.x
+        default: 9.0.103
   workflow_call:
     inputs:
       dotnet-version:
         type: string
         description: The version of .NET to install
         required: false
-        default: 9.x
+        default: 9.0.103
 defaults:
   run:
     shell: bash
@@ -64,7 +64,7 @@ jobs:
       - name: Install .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: ${{ inputs.dotnet-version || '9.x' }}
+          dotnet-version: ${{ inputs.dotnet-version || '9.0.103' }}
       - name: Prepare test
         id: prepare-test
         uses: ./.github/actions/prepare-test

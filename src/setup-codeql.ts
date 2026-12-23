@@ -1,5 +1,6 @@
 import * as fs from "fs";
 import { OutgoingHttpHeaders } from "http";
+import os from "os";
 import * as path from "path";
 import { performance } from "perf_hooks";
 
@@ -555,7 +556,7 @@ export async function getCodeQLSource(
     );
   } else {
     logger.info(
-      `Did not find CodeQL tools version ${humanReadableVersion} in the toolcache.`,
+      `Did not find CodeQL tools version ${humanReadableVersion} (${os.arch()}) in the toolcache.`,
     );
   }
 

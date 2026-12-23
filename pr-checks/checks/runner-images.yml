@@ -44,7 +44,8 @@ installGo: true
 installDotNet: true
 # The languages to build and analyze. CodeQL only supports Swift on macOS.
 env:
-  LANGUAGES: "cpp,csharp,go,java,javascript,python,ruby${{ startsWith(matrix.os, 'macos') && ',swift' || '' }}"
+  # C# is broken on macOS runner images with dotnet 11.0.101, so we temporarily exclude it
+  LANGUAGES: "cpp,${{ case(startsWith(matrix.os, 'macos'), '', 'csharp,') }}go,java,javascript,python,ruby${{ startsWith(matrix.os, 'macos') && ',swift' || '' }}"
 steps:
   - uses: ./../action/init
     with:

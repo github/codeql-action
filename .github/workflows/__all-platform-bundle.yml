@@ -91,7 +91,8 @@ jobs:
         uses: ./../action/init
         with:
           # Swift is not supported on Ubuntu so we manually exclude it from the list here
-          languages: cpp,csharp,go,java,javascript,python,ruby
+          # C# is broken on macOS runner images with dotnet 11.0.101, so we temporarily exclude it
+          languages: ${{ case(runner.os == 'macOS', 'cpp,go,java,javascript,python,ruby', 'cpp,csharp,go,java,javascript,python,ruby') }}
           tools: ${{ steps.prepare-test.outputs.tools-url }}
       - name: Check that the bundle contains tools for all platforms
         env:

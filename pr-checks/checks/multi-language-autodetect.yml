@@ -36,7 +36,9 @@ steps:
     id: init
     with:
       db-location: "${{ runner.temp }}/customDbLocation"
-      languages: ${{ runner.os == 'Linux' && 'cpp,csharp,go,java,javascript,python,ruby' || '' }}
+      # C# is broken on macOS runner images with dotnet 11.0.101, so we temporarily exclude it
+      # Swift is only supported on macOS, so we skip it on Linux
+      languages: ${{ case(runner.os == 'Linux', 'cpp,csharp,go,java,javascript,python,ruby', 'cpp,go,java,javascript,python,ruby,swift') }}
       tools: ${{ steps.prepare-test.outputs.tools-url }}
 
   - name: Build code
@@ -52,11 +54,6 @@ steps:
       CPP_DB=${{ fromJson(steps.analysis.outputs.db-locations).cpp }}
       if [[ ! -d $CPP_DB ]] || [[ ! $CPP_DB == ${{ runner.temp }}/customDbLocation/* ]]; then
         echo "Did not create a database for CPP, or created it in the wrong location."
-        exit 1
-      fi
-      CSHARP_DB=${{ fromJson(steps.analysis.outputs.db-locations).csharp }}
-      if [[ ! -d $CSHARP_DB ]] || [[ ! $CSHARP_DB == ${{ runner.temp }}/customDbLocation/* ]]; then
-        echo "Did not create a database for C Sharp, or created it in the wrong location."
         exit 1
       fi
       GO_DB=${{ fromJson(steps.analysis.outputs.db-locations).go }}
@@ -82,6 +79,15 @@ steps:
       RUBY_DB=${{ fromJson(steps.analysis.outputs.db-locations).ruby }}
       if [[ ! -d $RUBY_DB ]] || [[ ! $RUBY_DB == ${{ runner.temp }}/customDbLocation/* ]]; then
         echo "Did not create a database for Ruby, or created it in the wrong location."
+        exit 1
+      fi
+
+  - name: Check language autodetect for C# if not on macOS
+    if: runner.os != 'macOS'
+    run: |
+      CSHARP_DB=${{ fromJson(steps.analysis.outputs.db-locations).csharp }}
+      if [[ ! -d $CSHARP_DB ]] || [[ ! $CSHARP_DB == ${{ runner.temp }}/customDbLocation/* ]]; then
+        echo "Did not create a database for C Sharp, or created it in the wrong location."
         exit 1
       fi
 

@@ -3,7 +3,10 @@ set -exo pipefail
 
 gcc -o main main.c
 
-dotnet build -p:UseSharedCompilation=false
+# C# is broken on macOS runner images with dotnet 11.0.101, so we temporarily exclude it
+if [[ "$OSTYPE" != "darwin"* ]]; then
+    dotnet build -p:UseSharedCompilation=false
+fi
 
 javac Main.java
 

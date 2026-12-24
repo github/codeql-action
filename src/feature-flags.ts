@@ -519,8 +519,8 @@ class OfflineFeatures implements FeatureEnablement {
   }
 
   /**
-   * Evaluates local overrides and CLI requirements before consulting the
-   * configured value. Does not emit or mark the minimum-version notice as logged.
+   * Evaluates local overrides and CLI requirements before falling back to the
+   * API value or default. Does not emit or mark the minimum-version notice as logged.
    *
    * @param feature The feature to check.
    * @param codeql The CodeQL instance, required if the feature specifies a
@@ -534,7 +534,7 @@ class OfflineFeatures implements FeatureEnablement {
   ): Promise<FeatureEnablementReason> {
     return (
       (await this.getOfflineEnablementReason(feature, codeql)) ??
-      (await this.getConfiguredEnablementReason(feature))
+      (await this.getDefaultValueReason(feature))
     );
   }
 
@@ -564,7 +564,7 @@ class OfflineFeatures implements FeatureEnablement {
    *
    * @param feature The feature to check.
    * @param codeql The CodeQL instance used to check any CLI requirements.
-   * @returns The local result, or `undefined` if the configured value is needed.
+   * @returns The local result, or `undefined` if the API value or default is needed.
    * @throws {Error} If the feature has a CLI requirement and `codeql` is missing.
    */
   private async getOfflineEnablementReason(
@@ -642,7 +642,7 @@ class OfflineFeatures implements FeatureEnablement {
    * @param feature The feature to check.
    * @returns The enablement result based on the configured default.
    */
-  protected async getConfiguredEnablementReason(
+  protected async getDefaultValueReason(
     feature: Feature,
   ): Promise<FeatureEnablementReason> {
     const config = this.getFeatureConfig(feature);
@@ -691,7 +691,7 @@ class Features extends OfflineFeatures {
    * @param feature The feature to check.
    * @returns The enablement result based on the API value or default.
    */
-  protected async getConfiguredEnablementReason(
+  protected async getDefaultValueReason(
     feature: Feature,
   ): Promise<FeatureEnablementReason> {
     // Ask the GitHub API if the feature is enabled.
@@ -708,7 +708,7 @@ class Features extends OfflineFeatures {
     }
 
     // Return the default value.
-    return super.getConfiguredEnablementReason(feature);
+    return super.getDefaultValueReason(feature);
   }
 }
 

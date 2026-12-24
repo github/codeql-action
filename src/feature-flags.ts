@@ -371,7 +371,7 @@ export type FeatureWithoutCLI = {
     : K;
 }[keyof typeof featureConfig];
 
-export enum FeatureValueReason {
+export enum FeatureEnablementReason {
   Enabled = "enabled",
   DisabledByEnvironment = "disabled-by-environment",
   MinimumCliVersionNotMet = "minimum-cli-version-not-met",
@@ -395,8 +395,13 @@ export interface FeatureEnablement {
    * Returns the outcome of the first decisive enablement check without emitting
    * the one-time notification. A CLI check can disable a feature before the API is consulted.
    */
-  getValueReason(feature: FeatureWithoutCLI): Promise<FeatureValueReason>;
-  getValueReason(feature: Feature, codeql: CodeQL): Promise<FeatureValueReason>;
+  getEnablementReason(
+    feature: FeatureWithoutCLI,
+  ): Promise<FeatureEnablementReason>;
+  getEnablementReason(
+    feature: Feature,
+    codeql: CodeQL,
+  ): Promise<FeatureEnablementReason>;
 }
 
 /**
@@ -441,20 +446,20 @@ class OfflineFeatures implements FeatureEnablement {
   }
 
   async getValue(feature: Feature, codeql?: CodeQL): Promise<boolean> {
-    const reason = await this.getValueReason(feature, codeql);
-    if (reason === FeatureValueReason.MinimumCliVersionNotMet) {
+    const reason = await this.getEnablementReason(feature, codeql);
+    if (reason === FeatureEnablementReason.MinimumCliVersionNotMet) {
       this.notifyUserFeatureWasDisabled(feature);
     }
-    return reason === FeatureValueReason.Enabled;
+    return reason === FeatureEnablementReason.Enabled;
   }
 
-  async getValueReason(
+  async getEnablementReason(
     feature: Feature,
     codeql?: CodeQL,
-  ): Promise<FeatureValueReason> {
+  ): Promise<FeatureEnablementReason> {
     return (
-      (await this.getOfflineValueReason(feature, codeql)) ??
-      (await this.getConfiguredValueReason(feature))
+      (await this.getOfflineEnablementReason(feature, codeql)) ??
+      (await this.getConfiguredEnablementReason(feature))
     );
   }
 
@@ -474,10 +479,10 @@ class OfflineFeatures implements FeatureEnablement {
   /**
    * Determines whether `feature` is enabled using the CLI and environment variables.
    */
-  private async getOfflineValueReason(
+  private async getOfflineEnablementReason(
     feature: Feature,
     codeql?: CodeQL,
-  ): Promise<FeatureValueReason | undefined> {
+  ): Promise<FeatureEnablementReason | undefined> {
     const config = this.getFeatureConfig(feature);
 
     if (!codeql && config.minimumVersion) {
@@ -498,14 +503,14 @@ class OfflineFeatures implements FeatureEnablement {
       this.logger.debug(
         `Feature ${feature} is disabled via the environment variable ${config.envVar}.`,
       );
-      return FeatureValueReason.DisabledByEnvironment;
+      return FeatureEnablementReason.DisabledByEnvironment;
     }
 
     // Never use this feature if the CLI version explicitly can't support it.
     const minimumVersion = config.minimumVersion;
     if (codeql && minimumVersion) {
       if (!(await codeql.isVersionAtLeast(minimumVersion))) {
-        return FeatureValueReason.MinimumCliVersionNotMet;
+        return FeatureEnablementReason.MinimumCliVersionNotMet;
       } else {
         this.logger.debug(
           `CodeQL CLI version ${
@@ -522,7 +527,7 @@ class OfflineFeatures implements FeatureEnablement {
           `Feature ${feature} is disabled because the CodeQL CLI version does not support the ` +
             `required tools feature ${toolsFeature}.`,
         );
-        return FeatureValueReason.RequiredToolsFeatureNotSupported;
+        return FeatureEnablementReason.RequiredToolsFeatureNotSupported;
       } else {
         this.logger.debug(
           `CodeQL CLI version ${
@@ -537,16 +542,16 @@ class OfflineFeatures implements FeatureEnablement {
       this.logger.debug(
         `Feature ${feature} is enabled via the environment variable ${config.envVar}.`,
       );
-      return FeatureValueReason.Enabled;
+      return FeatureEnablementReason.Enabled;
     }
 
     return undefined;
   }
 
   /** Determines the outcome when no local override or CLI requirement decided it. */
-  protected async getConfiguredValueReason(
+  protected async getConfiguredEnablementReason(
     feature: Feature,
-  ): Promise<FeatureValueReason> {
+  ): Promise<FeatureEnablementReason> {
     const config = this.getFeatureConfig(feature);
     const defaultValue = config.defaultValue;
     this.logger.debug(
@@ -555,8 +560,8 @@ class OfflineFeatures implements FeatureEnablement {
       } due to its default value.`,
     );
     return defaultValue
-      ? FeatureValueReason.Enabled
-      : FeatureValueReason.DisabledByDefault;
+      ? FeatureEnablementReason.Enabled
+      : FeatureEnablementReason.DisabledByDefault;
   }
 }
 
@@ -587,9 +592,9 @@ class Features extends OfflineFeatures {
     return super.getEnabledDefaultCliVersions(variant);
   }
 
-  protected async getConfiguredValueReason(
+  protected async getConfiguredEnablementReason(
     feature: Feature,
-  ): Promise<FeatureValueReason> {
+  ): Promise<FeatureEnablementReason> {
     // Ask the GitHub API if the feature is enabled.
     const apiValue = await this.gitHubFeatureFlags.getValue(feature);
     if (apiValue !== undefined) {
@@ -599,12 +604,12 @@ class Features extends OfflineFeatures {
         } via the GitHub API.`,
       );
       return apiValue
-        ? FeatureValueReason.Enabled
-        : FeatureValueReason.DisabledByApi;
+        ? FeatureEnablementReason.Enabled
+        : FeatureEnablementReason.DisabledByApi;
     }
 
     // Return the default value.
-    return super.getConfiguredValueReason(feature);
+    return super.getConfiguredEnablementReason(feature);
   }
 }
 

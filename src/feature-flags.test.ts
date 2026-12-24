@@ -10,7 +10,7 @@ import {
   featureConfig,
   FEATURE_FLAGS_FILE_NAME,
   FeatureConfig,
-  FeatureValueReason,
+  FeatureEnablementReason,
 } from "./feature-flags";
 import {
   setUpFeatureFlagTests,
@@ -341,8 +341,8 @@ for (const feature of Object.keys(featureConfig)) {
           // feature should be disabled when the required tools feature is not enabled
           let codeql = mockCodeQLVersion("2.0.0");
           t.is(
-            await features.getValueReason(feature as Feature, codeql),
-            FeatureValueReason.RequiredToolsFeatureNotSupported,
+            await features.getEnablementReason(feature as Feature, codeql),
+            FeatureEnablementReason.RequiredToolsFeatureNotSupported,
           );
           t.assert(!(await features.getValue(feature as Feature, codeql)));
 
@@ -385,32 +385,32 @@ test.serial(
 
       process.env[envVar] = "false";
       t.is(
-        await features.getValueReason(feature, oldCli),
-        FeatureValueReason.DisabledByEnvironment,
+        await features.getEnablementReason(feature, oldCli),
+        FeatureEnablementReason.DisabledByEnvironment,
       );
 
       process.env[envVar] = "true";
       t.is(
-        await features.getValueReason(feature, oldCli),
-        FeatureValueReason.MinimumCliVersionNotMet,
+        await features.getEnablementReason(feature, oldCli),
+        FeatureEnablementReason.MinimumCliVersionNotMet,
       );
       t.false(await features.getValue(feature, oldCli));
       t.is(
-        await features.getValueReason(feature, supportedCli),
-        FeatureValueReason.Enabled,
+        await features.getEnablementReason(feature, supportedCli),
+        FeatureEnablementReason.Enabled,
       );
       t.true(await features.getValue(feature, supportedCli));
       t.is(apiRequests, 0);
 
       delete process.env[envVar];
       t.is(
-        await features.getValueReason(feature, supportedCli),
-        FeatureValueReason.DisabledByApi,
+        await features.getEnablementReason(feature, supportedCli),
+        FeatureEnablementReason.DisabledByApi,
       );
       t.false(await features.getValue(feature, supportedCli));
       t.is(
-        await features.getValueReason(Feature.AllowMergeConfigFiles),
-        FeatureValueReason.DisabledByDefault,
+        await features.getEnablementReason(Feature.AllowMergeConfigFiles),
+        FeatureEnablementReason.DisabledByDefault,
       );
     });
   },
@@ -440,8 +440,8 @@ test.serial(
         `Feature ${feature} is disabled because it requires CodeQL CLI version ${featureConfig[feature].minimumVersion} or later.`;
 
       t.is(
-        await otherFeatures.getValueReason(first, oldCli),
-        FeatureValueReason.MinimumCliVersionNotMet,
+        await otherFeatures.getEnablementReason(first, oldCli),
+        FeatureEnablementReason.MinimumCliVersionNotMet,
       );
       t.deepEqual(notifications(), []);
       t.deepEqual(

@@ -30,7 +30,7 @@ import {
   Feature,
   featureConfig,
   FeatureEnablement,
-  FeatureValueReason,
+  FeatureEnablementReason,
   resetFeatureDisabledNotifications,
 } from "./feature-flags";
 import { joinMessageStrings, Loggable, LoggableError, Logger } from "./logging";
@@ -949,10 +949,10 @@ export function createFeatures(enabledFeatures: Feature[]): FeatureEnablement {
     getValue: async (feature) => {
       return enabledFeatures.includes(feature as Feature);
     },
-    getValueReason: async (feature) =>
+    getEnablementReason: async (feature) =>
       enabledFeatures.includes(feature as Feature)
-        ? FeatureValueReason.Enabled
-        : FeatureValueReason.DisabledByDefault,
+        ? FeatureEnablementReason.Enabled
+        : FeatureEnablementReason.DisabledByDefault,
   };
 }
 

@@ -1,4 +1,4 @@
-import { copyFile, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -27,8 +27,11 @@ const cleanPlugin = {
   },
 };
 
+/** JSON data files, relative to `src`, to copy to the output directory. */
+const COPIED_DATA_FILES = ["defaults.json", "start-proxy/registry-types.json"];
+
 /**
- * Copy defaults.json to the output directory since other projects depend on it.
+ * Copy JSON data files to the output directory since other projects depend on them.
  *
  * @type {esbuild.Plugin}
  */
@@ -36,13 +39,12 @@ const copyDefaultsPlugin = {
   name: "copy-defaults",
   setup(build) {
     build.onEnd(async () => {
-      await rm(join(OUT_DIR, "defaults.json"), {
-        force: true,
-      });
-      await copyFile(
-        join(SRC_DIR, "defaults.json"),
-        join(OUT_DIR, "defaults.json"),
-      );
+      for (const file of COPIED_DATA_FILES) {
+        const dest = join(OUT_DIR, file);
+        await rm(dest, { force: true });
+        await mkdir(dirname(dest), { recursive: true });
+        await copyFile(join(SRC_DIR, file), dest);
+      }
     });
   },
 };

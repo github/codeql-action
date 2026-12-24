@@ -30,6 +30,8 @@ import {
   Feature,
   featureConfig,
   FeatureEnablement,
+  FeatureEnablementReason,
+  resetFeatureDisabledNotifications,
 } from "./feature-flags";
 import { joinMessageStrings, Loggable, LoggableError, Logger } from "./logging";
 import { OverlayDatabaseMode } from "./overlay/overlay-database-mode";
@@ -115,9 +117,9 @@ export function setupTests(testFn: TestFn<any>) {
     // unless the test explicitly sets one up.
     codeql.setCodeQL({});
 
-    // Reset the in-process CodeQL version cache so that it doesn't leak between
-    // tests, which each represent a separate Actions step in production.
+    // Reset process-local state because each test represents a separate Actions step.
     resetCachedCodeQlVersion();
+    resetFeatureDisabledNotifications();
 
     // Replace stdout and stderr so we can record output during tests
     t.context.testOutput = "";
@@ -947,6 +949,10 @@ export function createFeatures(enabledFeatures: Feature[]): FeatureEnablement {
     getValue: async (feature) => {
       return enabledFeatures.includes(feature as Feature);
     },
+    getEnablementReason: async (feature) =>
+      enabledFeatures.includes(feature as Feature)
+        ? FeatureEnablementReason.Enabled
+        : FeatureEnablementReason.DisabledByDefault,
   };
 }
 

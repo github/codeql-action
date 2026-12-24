@@ -429,34 +429,49 @@ test.serial(
       });
       const first = Feature.DiffInformedQueries;
       const second = Feature.OverlayAnalysisCodeScanningCpp;
+      const third = Feature.OverlayAnalysisCodeScanningCsharp;
       delete process.env[featureConfig[first].envVar];
       delete process.env[featureConfig[second].envVar];
+      delete process.env[featureConfig[third].envVar];
       const oldCli = mockCodeQLVersion("2.0.0");
       const notifications = () =>
         messages
           .filter(({ type }) => type === "info")
           .map(({ message }) => message);
-      const expectedMessage = (feature: typeof first | typeof second) =>
+      const expectedMessage = (
+        feature: typeof first | typeof second | typeof third,
+      ) =>
         `Feature ${feature} is disabled because it requires CodeQL CLI version ${featureConfig[feature].minimumVersion} or later.`;
 
       t.is(
         await otherFeatures.getEnablementReason(first, oldCli),
         FeatureEnablementReason.MinimumCliVersionNotMet,
       );
-      t.deepEqual(notifications(), []);
-      t.deepEqual(
-        await Promise.all([
-          features.getValue(first, oldCli),
-          features.getValue(first, oldCli),
-          otherFeatures.getValue(first, oldCli),
-        ]),
-        [false, false, false],
+      t.deepEqual(notifications(), [expectedMessage(first)]);
+      t.false(await features.getValue(first, oldCli));
+      t.deepEqual(notifications(), [expectedMessage(first)]);
+
+      t.false(await features.getValue(second, oldCli));
+      t.is(
+        await otherFeatures.getEnablementReason(second, oldCli),
+        FeatureEnablementReason.MinimumCliVersionNotMet,
       );
-      t.false(await otherFeatures.getValue(first, oldCli));
-      t.false(await otherFeatures.getValue(second, oldCli));
       t.deepEqual(notifications(), [
         expectedMessage(first),
         expectedMessage(second),
+      ]);
+
+      t.deepEqual(
+        await Promise.all([
+          features.getValue(third, oldCli),
+          otherFeatures.getEnablementReason(third, oldCli),
+        ]),
+        [false, FeatureEnablementReason.MinimumCliVersionNotMet],
+      );
+      t.deepEqual(notifications(), [
+        expectedMessage(first),
+        expectedMessage(second),
+        expectedMessage(third),
       ]);
     });
   },

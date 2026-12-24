@@ -90,8 +90,8 @@ export type FeatureConfig = {
    */
   minimumVersion: ReleaseVersion | undefined;
   /**
-   * Custom notice logged by `getValue` when `minimumVersion` disables this
-   * feature. If omitted, the notice names the feature and its minimum version.
+   * Custom notice logged when `minimumVersion` disables this feature.
+   * If omitted, the notice names the feature and its minimum version.
    * Set this only for features with a `minimumVersion`.
    */
   minimumVersionNotMetMessage?: string;
@@ -420,8 +420,7 @@ export interface FeatureEnablement {
    */
   getValue(feature: Feature, codeql: CodeQL): Promise<boolean>;
   /**
-   * Evaluates a feature that has no CLI requirement. Does not emit a
-   * minimum-version notice.
+   * Evaluates a feature that has no CLI requirement.
    *
    * @param feature The feature to check, which must not have a CLI requirement.
    * @returns The result of the first decisive enablement check.
@@ -431,8 +430,10 @@ export interface FeatureEnablement {
     feature: FeatureWithoutCLI,
   ): Promise<FeatureEnablementReason>;
   /**
-   * Evaluates a feature without emitting or marking the minimum-version notice
-   * as logged. A CLI requirement can disable the feature before the API lookup.
+   * Evaluates a feature and logs a minimum-version notice if that check
+   * disables it, at most once per feature per action step across both
+   * `getValue` and `getEnablementReason`. A CLI requirement can disable the
+   * feature before the API lookup.
    *
    * @param feature The feature to check.
    * @param codeql The CodeQL instance used to check any CLI requirements.
@@ -512,15 +513,13 @@ class OfflineFeatures implements FeatureEnablement {
    */
   async getValue(feature: Feature, codeql?: CodeQL): Promise<boolean> {
     const reason = await this.getEnablementReason(feature, codeql);
-    if (reason === FeatureEnablementReason.MinimumCliVersionNotMet) {
-      this.notifyUserFeatureWasDisabled(feature);
-    }
     return reason === FeatureEnablementReason.Enabled;
   }
 
   /**
    * Evaluates local overrides and CLI requirements before falling back to the
-   * API value or default. Does not emit or mark the minimum-version notice as logged.
+   * API value or default. When the minimum version check disables the feature,
+   * logs a notice at most once per feature per action step.
    *
    * @param feature The feature to check.
    * @param codeql The CodeQL instance, required if the feature specifies a
@@ -598,6 +597,7 @@ class OfflineFeatures implements FeatureEnablement {
     const minimumVersion = config.minimumVersion;
     if (codeql && minimumVersion) {
       if (!(await codeql.isVersionAtLeast(minimumVersion))) {
+        this.notifyUserFeatureWasDisabled(feature);
         return FeatureEnablementReason.MinimumCliVersionNotMet;
       } else {
         this.logger.debug(

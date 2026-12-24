@@ -417,7 +417,7 @@ test.serial(
 );
 
 test.serial(
-  "Minimum CLI notifications are issued once per job per feature",
+  "Minimum CLI notifications are issued once per feature per action step",
   async (t) => {
     await withTmpDir(async (tmpDir) => {
       const messages: LoggedMessage[] = [];
@@ -452,22 +452,11 @@ test.serial(
         ]),
         [false, false, false],
       );
-      const laterStep = setUpFeatureFlagTests(tmpDir, logger);
-      t.false(await laterStep.getValue(first, oldCli));
+      t.false(await otherFeatures.getValue(first, oldCli));
       t.false(await otherFeatures.getValue(second, oldCli));
       t.deepEqual(notifications(), [
         expectedMessage(first),
         expectedMessage(second),
-      ]);
-
-      await withTmpDir(async (nextJobTempDir) => {
-        const nextJob = setUpFeatureFlagTests(nextJobTempDir, logger);
-        t.false(await nextJob.getValue(first, oldCli));
-      });
-      t.deepEqual(notifications(), [
-        expectedMessage(first),
-        expectedMessage(second),
-        expectedMessage(first),
       ]);
     });
   },

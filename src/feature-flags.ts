@@ -7,7 +7,6 @@ import { getApiClient } from "./api-client";
 import type { ReleaseVersion } from "./cli/version";
 import type { CodeQL } from "./codeql";
 import * as defaults from "./defaults.json";
-import { getErrorMessage, isErrnoException } from "./errors";
 import { Feature } from "./feature-flags/features";
 import { Logger } from "./logging";
 import {
@@ -410,15 +409,19 @@ type GitHubFeatureFlagsApiResponse = Partial<Record<Feature, boolean>>;
 
 export const FEATURE_FLAGS_FILE_NAME = "cached-feature-flags.json";
 
+// An action step can create multiple evaluators in the same process.
+const featuresNotifiedForMinimumVersion = new Set<Feature>();
+
+export function resetFeatureDisabledNotifications(): void {
+  featuresNotifiedForMinimumVersion.clear();
+}
+
 /**
  * Determines the enablement status of a number of features locally without
  * consulting the GitHub API.
  */
 class OfflineFeatures implements FeatureEnablement {
-  constructor(
-    private readonly tempDir: string,
-    protected readonly logger: Logger,
-  ) {}
+  constructor(protected readonly logger: Logger) {}
 
   async getEnabledDefaultCliVersions(
     _variant: util.GitHubVariant,
@@ -456,22 +459,10 @@ class OfflineFeatures implements FeatureEnablement {
   }
 
   private notifyUserFeatureWasDisabled(feature: Feature): void {
-    // The job temp directory is shared by action steps, unlike these evaluator instances.
-    // Exclusive creation lets only one caller claim the notification, even across processes.
-    const marker = path.join(
-      this.tempDir,
-      `codeql-feature-disabled-${feature}`,
-    );
-    try {
-      fs.writeFileSync(marker, "", { flag: "wx" });
-    } catch (error) {
-      if (!isErrnoException(error) || error.code !== "EEXIST") {
-        this.logger.debug(
-          `Could not record the disabled feature notification for ${feature}: ${getErrorMessage(error)}`,
-        );
-      }
+    if (featuresNotifiedForMinimumVersion.has(feature)) {
       return;
     }
+    featuresNotifiedForMinimumVersion.add(feature);
 
     const config = this.getFeatureConfig(feature);
     this.logger.info(
@@ -578,7 +569,7 @@ class Features extends OfflineFeatures {
   private gitHubFeatureFlags: GitHubFeatureFlags;
 
   constructor(repositoryNwo: RepositoryNwo, tempDir: string, logger: Logger) {
-    super(tempDir, logger);
+    super(logger);
 
     this.gitHubFeatureFlags = new GitHubFeatureFlags(
       repositoryNwo,
@@ -866,7 +857,7 @@ export function initFeatures(
     logger.debug(
       "Not running against github.com. Using default values for all features.",
     );
-    return new OfflineFeatures(tempDir, logger);
+    return new OfflineFeatures(logger);
   } else {
     return new Features(repositoryNwo, tempDir, logger);
   }

@@ -71,6 +71,8 @@ Here are a few things you can do that will increase the likelihood of your pull 
 
 Once the mergeback and backport pull request have been merged, the release is complete.
 
+The "Update release branch" and "Tag release and merge back" workflows also run in repositories that set the `CODEQL_ACTION_ENABLE_RELEASE_WORKFLOWS` Actions variable to `true`, for example to prepare a release in a private copy of this repository. Such a repository needs the `releases/v*` branches and release tags, and must allow GitHub Actions to create pull requests. Start the release from that repository's Actions tab. There, the workflows use `GITHUB_TOKEN` rather than the Automation app, so the backport job fails if it needs to push workflow file content that isn't already in the repository, such as unresolved merge conflicts. The "Rollback release" workflow only runs in `github/codeql-action`.
+
 ## Keeping the PR checks up to date (admin access required)
 
 Since the `codeql-action` runs most of its testing through individual Actions workflows, there are over two hundred required jobs that need to pass in order for a PR to turn green. It would be too tedious to maintain that list manually. You can regenerate the set of required checks automatically by running the [sync-checks.ts](pr-checks/sync-checks.ts) script:

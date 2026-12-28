@@ -43,6 +43,7 @@ jobs:
     name: "Packaging: Download using registries"
     if: github.triggering_actor != 'dependabot[bot]'
     permissions:
+      actions: read
       contents: read
       packages: read
     timeout-minutes: 45

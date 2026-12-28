@@ -8,6 +8,7 @@ import * as yaml from "yaml";
 import { BuiltInLanguage } from "../src/languages";
 
 import { PR_CHECKS_DIR, REPO_ROOT } from "./config";
+import { updateDeflakeWorkflow } from "./deflake";
 
 /**
  * Returns a `uses` value for `action` pinned to a commit SHA, with the
@@ -237,8 +238,8 @@ const languageSetups: LanguageSetups = {
         name: "Install Node.js",
         uses: pinnedUses(
           "actions/setup-node",
-          "949feb2413d6458794dcd2491c4babbbce0c15c1",
-          "v7.1.0",
+          "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+          "v7.2.0",
         ),
         with: {
           "node-version": defaultLanguageVersions.javascript,
@@ -265,8 +266,8 @@ const languageSetups: LanguageSetups = {
         name: "Install Go",
         uses: pinnedUses(
           "actions/setup-go",
-          "b7ad1dad31e06c5925ef5d2fc7ad053ef454303e",
-          "v7.0.0",
+          "d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+          "v7.1.0",
         ),
         with: {
           "go-version": `\${{ inputs.go-version || '${defaultLanguageVersions.go}' }}`,
@@ -285,8 +286,8 @@ const languageSetups: LanguageSetups = {
         name: "Install Java",
         uses: pinnedUses(
           "actions/setup-java",
-          "b843ebf9b913146b38da2eaa7aeddf76074ae1ad",
-          "v6.1.0",
+          "d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+          "v6.3.0",
         ),
         with: {
           "java-version": `\${{ inputs.java-version || '${defaultLanguageVersions.java}' }}`,
@@ -320,8 +321,8 @@ const languageSetups: LanguageSetups = {
         name: "Install .NET",
         uses: pinnedUses(
           "actions/setup-dotnet",
-          "a98b56852c35b8e3190ac28c8c2271da59106c68",
-          "v6.0.0",
+          "0f4a354dd5547a28c70b7853dbd95d5b67886e73",
+          "v6.1.0",
         ),
         with: {
           "dotnet-version": `\${{ inputs.dotnet-version || '${defaultLanguageVersions.csharp}' }}`,
@@ -608,6 +609,8 @@ function generateJob(
     name: checkSpecification.name,
     if: "github.triggering_actor != 'dependabot[bot]'",
     permissions: {
+      // Needed to read from the Actions API in private repositories.
+      actions: "read",
       contents: "read",
       "security-events": "read",
     },
@@ -747,6 +750,7 @@ function main(): void {
 
   console.log(`Found ${checkFiles.length} check specification(s).`);
 
+  const generatedWorkflowNames: string[] = [];
   const collections: Record<
     string,
     Array<{
@@ -834,6 +838,7 @@ function main(): void {
 
     const outputPath = path.join(OUTPUT_DIR, `__${checkName}.yml`);
     writeYaml(outputPath, workflow);
+    generatedWorkflowNames.push(workflow.name);
   }
 
   // Write workflow files for collections.
@@ -854,6 +859,8 @@ function main(): void {
       jobs[checkName] = {
         name: specification.name,
         permissions: {
+          // Needed to read from the Actions API in private repositories.
+          actions: "read",
           contents: "read",
           "security-events": "read",
         },
@@ -878,7 +885,10 @@ function main(): void {
 
     const outputPath = path.join(OUTPUT_DIR, `__${collectionName}.yml`);
     writeYaml(outputPath, collectionWorkflow);
+    generatedWorkflowNames.push(collectionWorkflow.name);
   }
+
+  updateDeflakeWorkflow(generatedWorkflowNames);
 
   console.log(
     `\nDone. Wrote ${checkFiles.length} workflow file(s) to ${OUTPUT_DIR}`,

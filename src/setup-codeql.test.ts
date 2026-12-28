@@ -1034,9 +1034,9 @@ test.serial(
 
 const overlayMatchEnabledVersions = {
   enabledVersions: [
-    { cliVersion: "2.20.2", tagName: "codeql-bundle-v2.20.2" },
-    { cliVersion: "2.20.1", tagName: "codeql-bundle-v2.20.1" },
-    { cliVersion: "2.20.0", tagName: "codeql-bundle-v2.20.0" },
+    { cliVersion: "2.28.2", tagName: "codeql-bundle-v2.28.2" },
+    { cliVersion: "2.28.1", tagName: "codeql-bundle-v2.28.1" },
+    { cliVersion: "2.28.0", tagName: "codeql-bundle-v2.28.0" },
   ],
   toolsFeatureFlagsValid: true,
 };
@@ -1064,13 +1064,13 @@ test.serial(
       sinon.stub(api, "getAutomationID").resolves("test/");
       const listStub = sinon.stub(api, "listActionsCaches").resolves([
         {
-          key: await fakeOverlayBaseCacheKey("javascript", "2.20.1", "abc-1-1"),
+          key: await fakeOverlayBaseCacheKey("javascript", "2.28.1", "abc-1-1"),
         },
       ]);
       sinon
         .stub(toolcache, "find")
-        .withArgs("CodeQL", "2.20.1")
-        .returns("/path/to/codeql-2.20.1");
+        .withArgs("CodeQL", "2.28.1")
+        .returns("/path/to/codeql-2.28.1");
 
       const source = await setupCodeql.getCodeQLSource(
         undefined,
@@ -1087,7 +1087,7 @@ test.serial(
 
       t.assert(listStub.calledOnce);
       t.is(source.sourceType, "toolcache");
-      t.is(source.toolsVersion, "2.20.1");
+      t.is(source.toolsVersion, "2.28.1");
     });
   },
 );
@@ -1152,13 +1152,13 @@ test.serial(
       sinon.stub(api, "getAutomationID").resolves("test/");
       const listStub = sinon.stub(api, "listActionsCaches").resolves([
         {
-          key: await fakeOverlayBaseCacheKey("javascript", "2.20.1", "abc-1-1"),
+          key: await fakeOverlayBaseCacheKey("javascript", "2.28.1", "abc-1-1"),
         },
       ]);
       sinon
         .stub(toolcache, "find")
-        .withArgs("CodeQL", "2.20.2")
-        .returns("/path/to/codeql-2.20.2");
+        .withArgs("CodeQL", "2.28.2")
+        .returns("/path/to/codeql-2.28.2");
 
       const source = await setupCodeql.getCodeQLSource(
         undefined,
@@ -1175,7 +1175,7 @@ test.serial(
 
       t.assert(listStub.notCalled);
       t.is(source.sourceType, "toolcache");
-      t.is(source.toolsVersion, "2.20.2");
+      t.is(source.toolsVersion, "2.28.2");
     });
   },
 );
@@ -1191,13 +1191,13 @@ test.serial(
       sinon.stub(api, "getAutomationID").resolves("test/");
       const listStub = sinon.stub(api, "listActionsCaches").resolves([
         {
-          key: await fakeOverlayBaseCacheKey("javascript", "2.20.1", "abc-1-1"),
+          key: await fakeOverlayBaseCacheKey("javascript", "2.28.1", "abc-1-1"),
         },
       ]);
       sinon
         .stub(toolcache, "find")
-        .withArgs("CodeQL", "2.20.2")
-        .returns("/path/to/codeql-2.20.2");
+        .withArgs("CodeQL", "2.28.2")
+        .returns("/path/to/codeql-2.28.2");
 
       const source = await setupCodeql.getCodeQLSource(
         undefined,
@@ -1214,7 +1214,7 @@ test.serial(
 
       t.assert(listStub.notCalled);
       t.is(source.sourceType, "toolcache");
-      t.is(source.toolsVersion, "2.20.2");
+      t.is(source.toolsVersion, "2.28.2");
     });
   },
 );
@@ -1690,14 +1690,14 @@ test.serial(
       // Flag-enabled versions present in the cache, listed in non-descending
       // order so the test exercises the sort.
       {
-        key: await fakeOverlayBaseCacheKey("javascript", "2.20.0", "ghi-3-1"),
+        key: await fakeOverlayBaseCacheKey("javascript", "2.28.0", "ghi-3-1"),
       },
       {
-        key: await fakeOverlayBaseCacheKey("javascript", "2.20.1", "def-2-1"),
+        key: await fakeOverlayBaseCacheKey("javascript", "2.28.1", "def-2-1"),
       },
       // Newer than any flag-enabled version: should be filtered out.
       {
-        key: await fakeOverlayBaseCacheKey("javascript", "2.21.0", "abc-1-1"),
+        key: await fakeOverlayBaseCacheKey("javascript", "2.29.0", "abc-1-1"),
       },
     ]);
 
@@ -1710,8 +1710,8 @@ test.serial(
           new RecordingLogger(),
         );
       t.deepEqual(result, [
-        { cliVersion: "2.20.1", tagName: "codeql-bundle-v2.20.1" },
-        { cliVersion: "2.20.0", tagName: "codeql-bundle-v2.20.0" },
+        { cliVersion: "2.28.1", tagName: "codeql-bundle-v2.28.1" },
+        { cliVersion: "2.28.0", tagName: "codeql-bundle-v2.28.0" },
       ]);
     });
   },
@@ -1723,7 +1723,7 @@ test.serial(
     sinon.stub(api, "getAutomationID").resolves("test/");
     sinon.stub(api, "listActionsCaches").resolves([
       {
-        key: await fakeOverlayBaseCacheKey("javascript", "2.19.0", "abc-1-1"),
+        key: await fakeOverlayBaseCacheKey("javascript", "2.27.9", "abc-1-1"),
       },
     ]);
 
@@ -1782,7 +1782,7 @@ test.serial(
     sinon.stub(api, "getAutomationID").resolves("test/");
     sinon.stub(api, "listActionsCaches").resolves([
       {
-        key: await fakeOverlayBaseCacheKey("javascript", "2.20.2", "abc-1-1"),
+        key: await fakeOverlayBaseCacheKey("javascript", "2.28.2", "abc-1-1"),
       },
     ]);
 
@@ -1792,8 +1792,33 @@ test.serial(
       new RecordingLogger(),
     );
     t.deepEqual(result, [
-      { cliVersion: "2.20.2", tagName: "codeql-bundle-v2.20.2" },
+      { cliVersion: "2.28.2", tagName: "codeql-bundle-v2.28.2" },
     ]);
+  },
+);
+
+test.serial(
+  "getEnabledVersionsWithOverlayBaseDatabases skips enabled versions older than the overlay minimum",
+  async (t) => {
+    sinon.stub(api, "getAutomationID").resolves("test/");
+    sinon.stub(api, "listActionsCaches").resolves([
+      {
+        key: await fakeOverlayBaseCacheKey("javascript", "2.27.6", "abc-1-1"),
+      },
+    ]);
+
+    const result = await setupCodeql.getEnabledVersionsWithOverlayBaseDatabases(
+      {
+        enabledVersions: [
+          { cliVersion: "2.27.7", tagName: "codeql-bundle-v2.27.7" },
+          { cliVersion: "2.27.6", tagName: "codeql-bundle-v2.27.6" },
+        ],
+        toolsFeatureFlagsValid: true,
+      },
+      ["javascript"],
+      new RecordingLogger(),
+    );
+    t.deepEqual(result, []);
   },
 );
 

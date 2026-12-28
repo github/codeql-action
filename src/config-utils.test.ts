@@ -73,7 +73,6 @@ function createTestInitConfigInputs(
       dbLocation: undefined,
       configInput: undefined,
       buildModeInput: undefined,
-      ramInput: undefined,
       dependencyCachingEnabled: CachingKind.None,
       debugMode: false,
       debugArtifactName: "",
@@ -1025,7 +1024,6 @@ interface OverlayDatabaseModeTestSetup {
   hasSubmodules: boolean;
   codeScanningConfig: UserConfig;
   diskUsage: DiskUsage | undefined;
-  memoryFlagValue: number;
   shouldSkipOverlayAnalysisDueToCachedStatus: boolean;
   repositoryProperties: RepositoryProperties;
 }
@@ -1046,7 +1044,6 @@ const defaultOverlayDatabaseModeTestSetup: OverlayDatabaseModeTestSetup = {
     numAvailableBytes: 50_000_000_000,
     numTotalBytes: 100_000_000_000,
   },
-  memoryFlagValue: 6920,
   shouldSkipOverlayAnalysisDueToCachedStatus: false,
   repositoryProperties: {},
 };
@@ -1063,6 +1060,8 @@ const checkOverlayEnablementMacro = makeMacro({
         }
       | {
           disabledReason: OverlayDisabledReason;
+          /** If specified, the warnings that `checkOverlayEnablement` is expected to log. */
+          warnings?: string[];
         },
   ) => {
     return await withTmpDir(async (tempDir) => {
@@ -1099,8 +1098,6 @@ const checkOverlayEnablementMacro = makeMacro({
           .stub(actionsUtil, "isAnalyzingPullRequest")
           .returns(setup.isPullRequest);
 
-        sinon.stub(util, "getCodeQLMemoryLimit").returns(setup.memoryFlagValue);
-
         // Set up CodeQL mock
         const codeql = mockCodeQLVersion(setup.codeqlVersion);
 
@@ -1126,7 +1123,6 @@ const checkOverlayEnablementMacro = makeMacro({
           setup.gitRoot, // repositoryRoot
           tempDir, // sourceRoot
           setup.buildMode,
-          undefined,
           setup.codeScanningConfig,
           setup.repositoryProperties,
           setup.gitVersion,
@@ -1135,6 +1131,14 @@ const checkOverlayEnablementMacro = makeMacro({
 
         if ("disabledReason" in expected) {
           t.deepEqual(result, new Failure(expected.disabledReason));
+          if (expected.warnings !== undefined) {
+            t.deepEqual(
+              messages
+                .filter((message) => message.type === "warning")
+                .map((message) => message.message),
+              expected.warnings,
+            );
+          }
         } else {
           t.deepEqual(
             result,
@@ -1444,58 +1448,6 @@ checkOverlayEnablementMacro.serial(
 );
 
 checkOverlayEnablementMacro.serial(
-  "No overlay-base database on default branch if memory flag is too low",
-  {
-    languages: [BuiltInLanguage.javascript],
-    features: [
-      Feature.OverlayAnalysis,
-      Feature.OverlayAnalysisCodeScanningJavascript,
-    ],
-    isDefaultBranch: true,
-    memoryFlagValue: 3072,
-  },
-  {
-    disabledReason: OverlayDisabledReason.InsufficientMemory,
-  },
-);
-
-checkOverlayEnablementMacro.serial(
-  "Overlay-base database on default branch if memory flag is too low but CodeQL >= 2.24.3",
-  {
-    languages: [BuiltInLanguage.javascript],
-    features: [
-      Feature.OverlayAnalysis,
-      Feature.OverlayAnalysisCodeScanningJavascript,
-    ],
-    isDefaultBranch: true,
-    memoryFlagValue: 3072,
-    codeqlVersion: "2.24.3",
-  },
-  {
-    overlayDatabaseMode: OverlayDatabaseMode.OverlayBase,
-    useOverlayDatabaseCaching: true,
-  },
-);
-
-checkOverlayEnablementMacro.serial(
-  "Overlay-base database on default branch if memory flag is too low and skip resource checks flag is enabled",
-  {
-    languages: [BuiltInLanguage.javascript],
-    features: [
-      Feature.OverlayAnalysis,
-      Feature.OverlayAnalysisCodeScanningJavascript,
-      Feature.OverlayAnalysisSkipResourceChecks,
-    ],
-    isDefaultBranch: true,
-    memoryFlagValue: 3072,
-  },
-  {
-    overlayDatabaseMode: OverlayDatabaseMode.OverlayBase,
-    useOverlayDatabaseCaching: true,
-  },
-);
-
-checkOverlayEnablementMacro.serial(
   "No overlay-base database on default branch when cached status indicates previous failure",
   {
     languages: [BuiltInLanguage.javascript],
@@ -1739,58 +1691,6 @@ checkOverlayEnablementMacro.serial(
 );
 
 checkOverlayEnablementMacro.serial(
-  "No overlay analysis on PR if memory flag is too low",
-  {
-    languages: [BuiltInLanguage.javascript],
-    features: [
-      Feature.OverlayAnalysis,
-      Feature.OverlayAnalysisCodeScanningJavascript,
-    ],
-    isPullRequest: true,
-    memoryFlagValue: 3072,
-  },
-  {
-    disabledReason: OverlayDisabledReason.InsufficientMemory,
-  },
-);
-
-checkOverlayEnablementMacro.serial(
-  "Overlay analysis on PR if memory flag is too low but CodeQL >= 2.24.3",
-  {
-    languages: [BuiltInLanguage.javascript],
-    features: [
-      Feature.OverlayAnalysis,
-      Feature.OverlayAnalysisCodeScanningJavascript,
-    ],
-    isPullRequest: true,
-    memoryFlagValue: 3072,
-    codeqlVersion: "2.24.3",
-  },
-  {
-    overlayDatabaseMode: OverlayDatabaseMode.Overlay,
-    useOverlayDatabaseCaching: true,
-  },
-);
-
-checkOverlayEnablementMacro.serial(
-  "Overlay analysis on PR if memory flag is too low and skip resource checks flag is enabled",
-  {
-    languages: [BuiltInLanguage.javascript],
-    features: [
-      Feature.OverlayAnalysis,
-      Feature.OverlayAnalysisCodeScanningJavascript,
-      Feature.OverlayAnalysisSkipResourceChecks,
-    ],
-    isPullRequest: true,
-    memoryFlagValue: 3072,
-  },
-  {
-    overlayDatabaseMode: OverlayDatabaseMode.Overlay,
-    useOverlayDatabaseCaching: true,
-  },
-);
-
-checkOverlayEnablementMacro.serial(
   "No overlay analysis on PR when code-scanning feature enabled with disable-default-queries",
   {
     languages: [BuiltInLanguage.javascript],
@@ -1968,6 +1868,55 @@ checkOverlayEnablementMacro.serial(
   },
   {
     disabledReason: OverlayDisabledReason.IncompatibleCodeQl,
+  },
+);
+
+checkOverlayEnablementMacro.serial(
+  "No overlay-base database on default branch with CodeQL 2.27.6",
+  {
+    languages: [BuiltInLanguage.javascript],
+    features: [Feature.OverlayAnalysis, Feature.OverlayAnalysisJavascript],
+    isDefaultBranch: true,
+    codeqlVersion: "2.27.6",
+  },
+  {
+    disabledReason: OverlayDisabledReason.IncompatibleCodeQl,
+    warnings: [
+      "Cannot build an overlay-base database because overlay analysis requires a CodeQL CLI " +
+        "release of 2.27.7 or later. Falling back to creating a normal full database instead.",
+    ],
+  },
+);
+
+checkOverlayEnablementMacro.serial(
+  "No overlay-base database on default branch with CodeQL nightly build 2.27.7+202612092225",
+  {
+    languages: [BuiltInLanguage.javascript],
+    features: [Feature.OverlayAnalysis, Feature.OverlayAnalysisJavascript],
+    isDefaultBranch: true,
+    // Nightly builds of 2.27.7 may not contain all the changes in the 2.27.7 release.
+    codeqlVersion: "2.27.7+202612092225",
+  },
+  {
+    disabledReason: OverlayDisabledReason.IncompatibleCodeQl,
+    warnings: [
+      "Cannot build an overlay-base database because overlay analysis requires a CodeQL CLI " +
+        "release of 2.27.7 or later. Falling back to creating a normal full database instead.",
+    ],
+  },
+);
+
+checkOverlayEnablementMacro.serial(
+  "Overlay-base database on default branch with CodeQL nightly build 2.27.8+202612162225",
+  {
+    languages: [BuiltInLanguage.javascript],
+    features: [Feature.OverlayAnalysis, Feature.OverlayAnalysisJavascript],
+    isDefaultBranch: true,
+    codeqlVersion: "2.27.8+202612162225",
+  },
+  {
+    overlayDatabaseMode: OverlayDatabaseMode.OverlayBase,
+    useOverlayDatabaseCaching: true,
   },
 );
 

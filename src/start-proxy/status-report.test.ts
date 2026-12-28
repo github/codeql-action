@@ -12,9 +12,53 @@ import {
 } from "../testing-utils";
 import { ConfigurationError } from "../util";
 
-import * as startProxyExports from "./status-report";
+import * as statusReportExports from "./status-report";
 
 setupTests(test);
+
+test("getSafeError - returns actual message for `StartProxyError`", (t) => {
+  const error = new statusReportExports.StartProxyError(
+    statusReportExports.StartProxyErrorType.DownloadFailed,
+  );
+
+  const safeError = statusReportExports.getSafeError(error);
+
+  t.false(safeError instanceof ConfigurationError);
+  t.is(
+    safeError.message,
+    statusReportExports.getStartProxyErrorMessage(error.errorType),
+  );
+});
+
+test("getSafeError - returns `ConfigurationError`s when needed", (t) => {
+  const error = new statusReportExports.StartProxyConfigurationError(
+    statusReportExports.StartProxyErrorType.DownloadFailed,
+  );
+
+  const safeError = statusReportExports.getSafeError(error);
+
+  t.true(safeError instanceof ConfigurationError);
+  t.is(
+    safeError.message,
+    statusReportExports.getStartProxyErrorMessage(error.errorType),
+  );
+});
+
+test("getSafeError - does not return message for arbitrary errors", (t) => {
+  const error = new Error(
+    statusReportExports.getStartProxyErrorMessage(
+      statusReportExports.StartProxyErrorType.DownloadFailed,
+    ),
+  );
+
+  const safeError = statusReportExports.getSafeError(error);
+
+  t.not(safeError.message, error.message);
+  t.assert(
+    safeError.message.startsWith("Error from start-proxy Action omitted"),
+  );
+  t.assert(safeError.message.includes(error.name));
+});
 
 test.serial("sendSuccessStatusReport", async (t) => {
   const logger = new RecordingLogger();
@@ -35,7 +79,7 @@ test.serial("sendSuccessStatusReport", async (t) => {
     .stub(statusReport, "sendStatusReport")
     .resolves();
 
-  await startProxyExports.sendSuccessStatusReport(
+  await statusReportExports.sendSuccessStatusReport(
     now,
     config,
     registry_types,
@@ -75,7 +119,7 @@ const sendFailedStatusReportTest = makeMacro({
     createStatusReportBase.resolves(undefined);
 
     await withRecordingLoggerAsync(async (logger) => {
-      await startProxyExports.sendFailedStatusReport(
+      await statusReportExports.sendFailedStatusReport(
         logger,
         now,
         undefined,
@@ -121,8 +165,8 @@ sendFailedStatusReportTest.serial(
 sendFailedStatusReportTest.serial(
   "reports generic error message for non-StartProxyError error with safe error message",
   new Error(
-    startProxyExports.getStartProxyErrorMessage(
-      startProxyExports.StartProxyErrorType.DownloadFailed,
+    statusReportExports.getStartProxyErrorMessage(
+      statusReportExports.StartProxyErrorType.DownloadFailed,
     ),
   ),
   "Error from start-proxy Action omitted (Error).",

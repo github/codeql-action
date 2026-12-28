@@ -122,7 +122,7 @@ async function run({
 
     // End tracing early to avoid tracing analyze. This improves the performance and reliability of
     // the analyze step.
-    await endTracingForCluster(codeql, config, logger);
+    await endTracingForCluster({ env, logger }, codeql, config);
   } catch (unwrappedError) {
     const error = wrapError(unwrappedError);
     core.setFailed(

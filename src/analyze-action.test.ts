@@ -66,6 +66,7 @@ test.serial(
         runFinalizeStub.calledOnceWith(
           sinon.match.any,
           sinon.match.any,
+          sinon.match.any,
           "--threads=-1",
           "--ram=4992",
         ),
@@ -126,6 +127,7 @@ test.serial(
 
       t.assert(
         runFinalizeStub.calledOnceWith(
+          sinon.match.any,
           sinon.match.any,
           sinon.match.any,
           "--threads=-1",

@@ -24,6 +24,7 @@ jobs:
   go-custom-queries:
     name: "Go: Custom queries"
     permissions:
+      actions: read
       contents: read
       security-events: read
     uses: ./.github/workflows/__go-custom-queries.yml
@@ -33,6 +34,7 @@ jobs:
   go-indirect-tracing-workaround-diagnostic:
     name: "Go: diagnostic when Go is changed after init step"
     permissions:
+      actions: read
       contents: read
       security-events: read
     uses: ./.github/workflows/__go-indirect-tracing-workaround-diagnostic.yml
@@ -41,6 +43,7 @@ jobs:
   go-indirect-tracing-workaround-no-file-program:
     name: "Go: diagnostic when `file` is not installed"
     permissions:
+      actions: read
       contents: read
       security-events: read
     uses: ./.github/workflows/__go-indirect-tracing-workaround-no-file-program.yml
@@ -49,14 +52,25 @@ jobs:
   go-indirect-tracing-workaround:
     name: "Go: workaround for indirect tracing"
     permissions:
+      actions: read
       contents: read
       security-events: read
     uses: ./.github/workflows/__go-indirect-tracing-workaround.yml
     with:
       go-version: ${{ inputs.go-version }}
+  go-split-workflow:
+    name: "Go: split workflow with indirect tracing"
+    permissions:
+      actions: read
+      contents: read
+      security-events: read
+    uses: ./.github/workflows/__go-split-workflow.yml
+    with:
+      go-version: ${{ inputs.go-version }}
   go-tracing-autobuilder:
     name: "Go: tracing with autobuilder step"
     permissions:
+      actions: read
       contents: read
       security-events: read
     uses: ./.github/workflows/__go-tracing-autobuilder.yml
@@ -65,6 +79,7 @@ jobs:
   go-tracing-custom-build-steps:
     name: "Go: tracing with custom build steps"
     permissions:
+      actions: read
       contents: read
       security-events: read
     uses: ./.github/workflows/__go-tracing-custom-build-steps.yml
@@ -73,6 +88,7 @@ jobs:
   go-tracing-legacy-workflow:
     name: "Go: tracing with legacy workflow"
     permissions:
+      actions: read
       contents: read
       security-events: read
     uses: ./.github/workflows/__go-tracing-legacy-workflow.yml

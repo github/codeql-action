@@ -1,5 +1,6 @@
 import * as fs from "fs";
 import { OutgoingHttpHeaders } from "http";
+import os from "os";
 import * as path from "path";
 import { performance } from "perf_hooks";
 
@@ -14,6 +15,7 @@ import {
   isGitHubHostedRunner,
 } from "./actions-util";
 import * as api from "./api-client";
+import { isCodeQLVersionAtLeast } from "./cli/version";
 import {
   CodeQLBundle,
   CodeQLDownloadSource,
@@ -36,6 +38,7 @@ import {
 } from "./feature-flags";
 import { BuiltInLanguage } from "./languages";
 import { Logger } from "./logging";
+import { CODEQL_OVERLAY_MINIMUM_VERSION } from "./overlay";
 import { getCodeQlVersionsForOverlayBaseDatabases } from "./overlay/caching";
 import {
   getPerLanguageBundleLanguage,
@@ -182,8 +185,8 @@ async function findOverridingToolsInCache(
 }
 
 /**
- * Returns the sorted set of enabled versions that have cached overlay-base databases for the
- * given languages.
+ * Returns the sorted set of enabled versions that can use overlay analysis and have cached
+ * overlay-base databases for the given languages.
  */
 export async function getEnabledVersionsWithOverlayBaseDatabases(
   defaultCliVersion: CodeQLDefaultVersionInfo,
@@ -213,8 +216,10 @@ export async function getEnabledVersionsWithOverlayBaseDatabases(
   }
 
   const cachedVersionsSet = new Set(cachedVersions);
-  return defaultCliVersion.enabledVersions.filter((v) =>
-    cachedVersionsSet.has(v.cliVersion),
+  return defaultCliVersion.enabledVersions.filter(
+    (v) =>
+      cachedVersionsSet.has(v.cliVersion) &&
+      isCodeQLVersionAtLeast(v.cliVersion, CODEQL_OVERLAY_MINIMUM_VERSION),
   );
 }
 
@@ -551,7 +556,7 @@ export async function getCodeQLSource(
     );
   } else {
     logger.info(
-      `Did not find CodeQL tools version ${humanReadableVersion} in the toolcache.`,
+      `Did not find CodeQL tools version ${humanReadableVersion} (${os.arch()}) in the toolcache.`,
     );
   }
 

@@ -4,7 +4,6 @@ import * as path from "path";
 import * as core from "@actions/core";
 import * as toolrunner from "@actions/exec/lib/toolrunner";
 import * as yaml from "js-yaml";
-import * as semver from "semver";
 
 import {
   CommandInvocationError,
@@ -15,6 +14,7 @@ import {
 import * as api from "./api-client";
 import * as outputCache from "./cli/output-cache";
 import type { VersionInfo } from "./cli/types";
+import { isCodeQLVersionAtLeast, type ReleaseVersion } from "./cli/version";
 import { CliError, wrapCliConfigurationError } from "./cli-errors";
 import type { ActionConfig } from "./config/action-config";
 import { appendExtraQueryExclusions, type Config } from "./config-utils";
@@ -34,7 +34,10 @@ import { OverlayDatabaseMode } from "./overlay/overlay-database-mode";
 import * as setupCodeql from "./setup-codeql";
 import { ToolsDownloadStatusReport } from "./tools-download";
 import { ToolsFeature, isSupportedToolsFeature } from "./tools-features";
-import { shouldEnableIndirectTracing } from "./tracer-config";
+import {
+  saveStateForTracerCleanup,
+  shouldEnableIndirectTracing,
+} from "./tracer-config";
 import * as util from "./util";
 import { BuildMode, CleanupLevel } from "./util";
 
@@ -78,7 +81,7 @@ export interface CodeQL {
    * Determines whether the CLI installation represented by this {@link CodeQL} instance
    * has at least the {@link requiredVersion}.
    */
-  isVersionAtLeast(requiredVersion: string): Promise<boolean>;
+  isVersionAtLeast(requiredVersion: ReleaseVersion): Promise<boolean>;
   /**
    * Print version information about CodeQL.
    */
@@ -424,13 +427,10 @@ export function createStubCodeQL(partialCodeql: Partial<CodeQL>): CodeQL {
     isVersionAtLeast: resolveFunction(
       partialCodeql,
       "isVersionAtLeast",
-      async (requiredVersion) => {
-        return (
-          !!partialCodeql.getVersion &&
-          semver.gte(
-            (await partialCodeql.getVersion()).version,
-            requiredVersion,
-          )
+      async function (this: CodeQL, requiredVersion: ReleaseVersion) {
+        return isCodeQLVersionAtLeast(
+          (await this.getVersion()).version,
+          requiredVersion,
         );
       },
     ),
@@ -438,9 +438,9 @@ export function createStubCodeQL(partialCodeql: Partial<CodeQL>): CodeQL {
     supportsFeature: resolveFunction(
       partialCodeql,
       "supportsFeature",
-      async (feature) =>
-        !!partialCodeql.getVersion &&
-        isSupportedToolsFeature(await partialCodeql.getVersion(), feature),
+      async function (this: CodeQL, feature: ToolsFeature) {
+        return isSupportedToolsFeature(await this.getVersion(), feature);
+      },
     ),
     isTracedLanguage: resolveFunction(partialCodeql, "isTracedLanguage"),
     isScannedLanguage: resolveFunction(partialCodeql, "isScannedLanguage"),
@@ -527,8 +527,11 @@ export async function getCodeQLForCmd(
       }
       return result;
     },
-    async isVersionAtLeast(requiredVersion: string) {
-      return semver.gte((await this.getVersion()).version, requiredVersion);
+    async isVersionAtLeast(requiredVersion: ReleaseVersion) {
+      return isCodeQLVersionAtLeast(
+        (await this.getVersion()).version,
+        requiredVersion,
+      );
     },
     async printVersion() {
       // Reuse the cached version information rather than invoking the CLI again.
@@ -559,6 +562,12 @@ export async function getCodeQLForCmd(
         (language) => `--language=${language}`,
       );
       if (await shouldEnableIndirectTracing(codeql, config)) {
+        // Indirect tracing can create files containing credentials. Record their paths before
+        // `codeql database init` so the init post step can delete the files even if the command fails.
+        // Otherwise, later steps in this job or later jobs on the same self-hosted runner
+        // could read those credentials.
+        saveStateForTracerCleanup(env, config);
+
         extraArgs.push("--begin-tracing");
         extraArgs.push(...(await getTrapCachingExtractorConfigArgs(config)));
         extraArgs.push(`--trace-process-name=${processName}`);

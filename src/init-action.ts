@@ -60,6 +60,7 @@ import {
   initCodeQL,
   initConfig,
   runDatabaseInitCluster,
+  warnIfCodeQLMayWriteCredentialsToFiles,
 } from "./init";
 import { JavaEnvVars, BuiltInLanguage } from "./languages";
 import { checkRunnerSupportsTracedAnalysis } from "./languages/traced";
@@ -84,7 +85,10 @@ import {
 import { createInitToolsDownloadFields } from "./status-report/tools-download";
 import { ToolsDownloadStatusReport } from "./tools-download";
 import { ToolsFeature } from "./tools-features";
-import { getCombinedTracerConfig } from "./tracer-config";
+import {
+  getCombinedTracerConfig,
+  saveStateForTracerCleanup,
+} from "./tracer-config";
 import {
   checkDiskUsage,
   checkForTimeout,
@@ -354,6 +358,8 @@ async function run(
     // to the workflow log. No exceptions are thrown.
     await checkWorkflow(logger, codeql);
 
+    await warnIfCodeQLMayWriteCredentialsToFiles(actionState, codeql);
+
     // Set CODEQL_ENABLE_EXPERIMENTAL_FEATURES for Rust if the CLI is older than 2.22.1.
     // We need to set this environment variable before initializing the config, otherwise Rust
     // analysis will not be enabled (experimental language packs are only active with that environment
@@ -388,7 +394,6 @@ async function run(
       queriesInput,
       packsInput: getOptionalInput("packs"),
       buildModeInput: getOptionalInput("build-mode"),
-      ramInput: getOptionalInput("ram"),
       configFile,
       dbLocation: getOptionalInput("db-location"),
       configInput,
@@ -745,8 +750,13 @@ async function run(
 
     const tracerConfig = await getCombinedTracerConfig(logger, codeql, config);
     if (tracerConfig !== undefined) {
-      for (const [key, value] of Object.entries(tracerConfig.env)) {
-        actionState.env.export(key, value);
+      // Update the cleanup paths using the tracer configuration; the earlier
+      // prediction covers failures before this configuration is available.
+      saveStateForTracerCleanup(tracerConfig.env, config);
+      for (const [key, value] of tracerConfig.env.entries()) {
+        if (value !== undefined) {
+          actionState.env.export(key, value);
+        }
       }
     }
 

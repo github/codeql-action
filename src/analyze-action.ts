@@ -310,13 +310,13 @@ async function run(action: ActionState<["Base", "Logger", "Env", "Actions"]>) {
     await runAutobuildIfLegacyGoWorkflow(config, logger);
 
     dbCreationTimings = await runFinalize(
+      action,
       features,
       outputDir,
       threads,
       memory,
       codeql,
       config,
-      logger,
     );
 
     if (actionsUtil.getRequiredInput("skip-queries") !== "true") {

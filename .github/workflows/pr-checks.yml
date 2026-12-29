@@ -117,6 +117,13 @@ jobs:
             exit 1
           fi
 
+      - name: Check for non-SHA-512 integrity hashes in package-lock.json
+        run: |
+          if git grep -nE '"integrity": "' -- 'package-lock.json' | grep -v '"integrity": "sha512-'; then
+            echo "::error::package-lock.json contains integrity hashes that are not SHA-512. Replace them with SHA-512 hashes."
+            exit 1
+          fi
+
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

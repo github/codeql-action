@@ -1,0 +1,1 @@
+- Reduced the log level of messages about falling back to a full database when overlay analysis was selected automatically but is not supported by the current configuration, for example because a compiled language uses build mode `manual`. These messages no longer appear as warning annotations unless overlay analysis was explicitly requested.

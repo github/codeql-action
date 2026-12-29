@@ -1882,6 +1882,10 @@ checkOverlayEnablementMacro.serial(
   },
   {
     disabledReason: OverlayDisabledReason.IncompatibleCodeQl,
+    warnings: [
+      "Cannot build an overlay database because overlay analysis requires a CodeQL CLI " +
+        `release of ${CODEQL_OVERLAY_MINIMUM_VERSION} or later. Falling back to creating a normal full database instead.`,
+    ],
   },
 );
 

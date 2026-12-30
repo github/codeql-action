@@ -15,13 +15,13 @@
     "@octokit/plugin-paginate-rest": ">=16.0.0",
     "@octokit/plugin-rest-endpoint-methods": "^18.0.0",
     "glob": "^14.0.3",
-    "lite-matter": "^0.1.2",
+    "lite-matter": "^0.1.4",
     "mdast-util-from-markdown": "^2.1.0",
     "semver": "^7.8.6",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@types/node": "^24.19.0",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   }
 }

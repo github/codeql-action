@@ -10,6 +10,7 @@ import {
   featureConfig,
   FEATURE_FLAGS_FILE_NAME,
   FeatureConfig,
+  FeatureEnablementReason,
 } from "./feature-flags";
 import {
   setUpFeatureFlagTests,
@@ -339,6 +340,10 @@ for (const feature of Object.keys(featureConfig)) {
 
           // feature should be disabled when the required tools feature is not enabled
           let codeql = mockCodeQLVersion("2.0.0");
+          t.is(
+            await features.getEnablementReason(feature as Feature, codeql),
+            FeatureEnablementReason.RequiredToolsFeatureNotSupported,
+          );
           t.assert(!(await features.getValue(feature as Feature, codeql)));
 
           // even setting the env var to true should not enable the feature if
@@ -362,6 +367,115 @@ for (const feature of Object.keys(featureConfig)) {
     );
   }
 }
+
+test.serial(
+  "Feature reasons preserve local check and API precedence",
+  async (t) => {
+    await withTmpDir(async (tmpDir) => {
+      const features = setUpFeatureFlagTests(tmpDir);
+      const feature = Feature.DiffInformedQueries;
+      const { envVar, minimumVersion } = featureConfig[feature];
+      const oldCli = mockCodeQLVersion("2.0.0");
+      const supportedCli = mockCodeQLVersion(minimumVersion);
+      let apiRequests = 0;
+      stubFeatureFlagApiEndpoint(() => {
+        apiRequests++;
+        return { status: 200, data: { [feature]: false } };
+      });
+
+      process.env[envVar] = "false";
+      t.is(
+        await features.getEnablementReason(feature, oldCli),
+        FeatureEnablementReason.DisabledByEnvironment,
+      );
+
+      process.env[envVar] = "true";
+      t.is(
+        await features.getEnablementReason(feature, oldCli),
+        FeatureEnablementReason.MinimumCliVersionNotMet,
+      );
+      t.false(await features.getValue(feature, oldCli));
+      t.is(
+        await features.getEnablementReason(feature, supportedCli),
+        FeatureEnablementReason.Enabled,
+      );
+      t.true(await features.getValue(feature, supportedCli));
+      t.is(apiRequests, 0);
+
+      delete process.env[envVar];
+      t.is(
+        await features.getEnablementReason(feature, supportedCli),
+        FeatureEnablementReason.DisabledByApi,
+      );
+      t.false(await features.getValue(feature, supportedCli));
+      t.is(
+        await features.getEnablementReason(Feature.AllowMergeConfigFiles),
+        FeatureEnablementReason.DisabledByDefault,
+      );
+    });
+  },
+);
+
+test.serial(
+  "Minimum CLI notifications are issued once per feature per action step",
+  async (t) => {
+    await withTmpDir(async (tmpDir) => {
+      const messages: LoggedMessage[] = [];
+      const logger = getRecordingLogger(messages);
+      const features = setUpFeatureFlagTests(tmpDir, logger);
+      const otherFeatures = setUpFeatureFlagTests(tmpDir, logger, {
+        type: GitHubVariant.GHES,
+        version: "3.0.0",
+      });
+      const first = Feature.DiffInformedQueries;
+      const second = Feature.OverlayAnalysisCodeScanningCpp;
+      const third = Feature.OverlayAnalysisCodeScanningCsharp;
+      delete process.env[featureConfig[first].envVar];
+      delete process.env[featureConfig[second].envVar];
+      delete process.env[featureConfig[third].envVar];
+      const oldCli = mockCodeQLVersion("2.0.0");
+      const notifications = () =>
+        messages
+          .filter(({ type }) => type === "info")
+          .map(({ message }) => message);
+      const expectedMessage = (
+        feature: typeof first | typeof second | typeof third,
+      ) =>
+        `Feature ${feature} is disabled because it requires CodeQL CLI version ${featureConfig[feature].minimumVersion} or later.`;
+
+      t.is(
+        await otherFeatures.getEnablementReason(first, oldCli),
+        FeatureEnablementReason.MinimumCliVersionNotMet,
+      );
+      t.deepEqual(notifications(), [expectedMessage(first)]);
+      t.false(await features.getValue(first, oldCli));
+      t.deepEqual(notifications(), [expectedMessage(first)]);
+
+      t.false(await features.getValue(second, oldCli));
+      t.is(
+        await otherFeatures.getEnablementReason(second, oldCli),
+        FeatureEnablementReason.MinimumCliVersionNotMet,
+      );
+      t.deepEqual(notifications(), [
+        expectedMessage(first),
+        expectedMessage(second),
+      ]);
+
+      t.deepEqual(
+        await Promise.all([
+          features.getValue(third, oldCli),
+          otherFeatures.getEnablementReason(third, oldCli),
+        ]),
+        [false, FeatureEnablementReason.MinimumCliVersionNotMet],
+      );
+      t.deepEqual(notifications(), [
+        expectedMessage(first),
+        expectedMessage(second),
+        expectedMessage(third),
+      ]);
+    });
+  },
+);
 
 test.serial("Feature flags are saved to disk", async (t) => {
   await withTmpDir(async (tmpDir) => {

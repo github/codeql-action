@@ -812,6 +812,11 @@ async function validateOverlayDatabaseMode(
   gitVersion: GitVersionInfo | undefined,
   logger: Logger,
 ): Promise<Result<EnabledOverlayConfig, OverlayDisabledReason>> {
+  // Only warn if overlay analysis was explicitly requested. Otherwise, falling
+  // back to a full database is expected and not something the user can act on.
+  const logOverlayFallback = (message: string) =>
+    overlayModeSetExplicitly ? logger.warning(message) : logger.info(message);
+
   if (
     buildMode !== BuildMode.None &&
     (
@@ -827,7 +832,7 @@ async function validateOverlayDatabaseMode(
       )
     ).some(Boolean)
   ) {
-    logger.warning(
+    logOverlayFallback(
       `Cannot build an ${overlayDatabaseMode} database because ` +
         `build-mode is set to "${buildMode}" instead of "none". ` +
         "Falling back to creating a normal full database instead.",
@@ -835,7 +840,7 @@ async function validateOverlayDatabaseMode(
     return new Failure(OverlayDisabledReason.IncompatibleBuildMode);
   }
   if (!(await codeql.isVersionAtLeast(CODEQL_OVERLAY_MINIMUM_VERSION))) {
-    logger.warning(
+    logOverlayFallback(
       `Cannot build an ${overlayDatabaseMode} database because overlay analysis requires a ` +
         `CodeQL CLI release of ${CODEQL_OVERLAY_MINIMUM_VERSION} or later. ` +
         "Falling back to creating a normal full database instead.",
@@ -843,7 +848,7 @@ async function validateOverlayDatabaseMode(
     return new Failure(OverlayDisabledReason.IncompatibleCodeQl);
   }
   if (repositoryRoot === undefined) {
-    logger.warning(
+    logOverlayFallback(
       `Cannot build an ${overlayDatabaseMode} database because ` +
         `the source root "${sourceRoot}" is not inside a git repository. ` +
         "Falling back to creating a normal full database instead.",
@@ -852,7 +857,7 @@ async function validateOverlayDatabaseMode(
   }
   if (hasSubmodules(repositoryRoot)) {
     if (gitVersion === undefined) {
-      logger.warning(
+      logOverlayFallback(
         `Cannot build an ${overlayDatabaseMode} database because ` +
           "the repository has submodules and the Git version could not be determined. " +
           "Falling back to creating a normal full database instead.",
@@ -862,7 +867,7 @@ async function validateOverlayDatabaseMode(
     if (
       !gitVersion.isAtLeast(GIT_MINIMUM_VERSION_FOR_OVERLAY_WITH_SUBMODULES)
     ) {
-      logger.warning(
+      logOverlayFallback(
         `Cannot build an ${overlayDatabaseMode} database because ` +
           "the repository has submodules and the installed Git version is older " +
           `than ${GIT_MINIMUM_VERSION_FOR_OVERLAY_WITH_SUBMODULES}. ` +

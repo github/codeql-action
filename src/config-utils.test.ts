@@ -1861,6 +1861,20 @@ checkOverlayEnablementMacro.serial(
 );
 
 checkOverlayEnablementMacro.serial(
+  "Automatic fallback due to manual build mode with traced language does not warn",
+  {
+    languages: [BuiltInLanguage.java],
+    features: [Feature.OverlayAnalysis, Feature.OverlayAnalysisJava],
+    isDefaultBranch: true,
+    buildMode: BuildMode.Manual,
+  },
+  {
+    disabledReason: OverlayDisabledReason.IncompatibleBuildMode,
+    warnings: [],
+  },
+);
+
+checkOverlayEnablementMacro.serial(
   "Fallback due to old CodeQL version",
   {
     overlayDatabaseEnvVar: "overlay",
@@ -1868,6 +1882,10 @@ checkOverlayEnablementMacro.serial(
   },
   {
     disabledReason: OverlayDisabledReason.IncompatibleCodeQl,
+    warnings: [
+      "Cannot build an overlay database because overlay analysis requires a CodeQL CLI " +
+        `release of ${CODEQL_OVERLAY_MINIMUM_VERSION} or later. Falling back to creating a normal full database instead.`,
+    ],
   },
 );
 
@@ -1881,10 +1899,7 @@ checkOverlayEnablementMacro.serial(
   },
   {
     disabledReason: OverlayDisabledReason.IncompatibleCodeQl,
-    warnings: [
-      "Cannot build an overlay-base database because overlay analysis requires a CodeQL CLI " +
-        "release of 2.27.7 or later. Falling back to creating a normal full database instead.",
-    ],
+    warnings: [],
   },
 );
 
@@ -1899,10 +1914,7 @@ checkOverlayEnablementMacro.serial(
   },
   {
     disabledReason: OverlayDisabledReason.IncompatibleCodeQl,
-    warnings: [
-      "Cannot build an overlay-base database because overlay analysis requires a CodeQL CLI " +
-        "release of 2.27.7 or later. Falling back to creating a normal full database instead.",
-    ],
+    warnings: [],
   },
 );
 

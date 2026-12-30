@@ -6,6 +6,10 @@ See the [releases page](https://github.com/github/codeql-action/releases) for th
 
 No user facing changes.
 
+## v4.39.8 - 30 Dec 2026
+
+This release rolls back 4.39.7 due to issues with that release. It is identical to 0.0.0.
+
 ## 4.39.7 - 14 Dec 2026
 
 - This release of the CodeQL Action addresses the [GHSA-r4rr-x8p7-qv2x](https://github.com/github/codeql-action/security/advisories/GHSA-r4rr-x8p7-qv2x) security vulnerability, which allowed registry and external repository tokens provided to the `codeql-action/init` action to be exposed through later job steps, debug artifacts, or the Actions cache under some circumstances. Default Setup will automatically use this version of the CodeQL Action. For custom workflows, we recommend upgrading to this version of the CodeQL Action as soon as possible. See the security advisory for more information.
@@ -1336,3 +1340,4 @@ No user facing changes.
 - Add this changelog file. [#507](https://github.com/github/codeql-action/pull/507)
 - Improve grouping of analysis logs. Add a new log group containing a summary of metrics and diagnostics, if they were produced by CodeQL builtin queries. [#515](https://github.com/github/codeql-action/pull/515)
 - Add metrics and diagnostics summaries from custom query suites to the analysis summary log group. [#532](https://github.com/github/codeql-action/pull/532)
+

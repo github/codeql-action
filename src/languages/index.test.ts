@@ -17,6 +17,7 @@ test("parseBuiltInLanguage", (t) => {
   t.is(parseBuiltInLanguage("javascript"), BuiltInLanguage.javascript);
   t.is(parseBuiltInLanguage("python"), BuiltInLanguage.python);
   t.is(parseBuiltInLanguage("rust"), BuiltInLanguage.rust);
+  t.is(parseBuiltInLanguage("unified"), BuiltInLanguage.unified);
 
   // Aliases
   t.is(parseBuiltInLanguage("  \t\nCsHaRp\t\t"), BuiltInLanguage.csharp);

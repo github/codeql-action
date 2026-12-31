@@ -3,6 +3,8 @@ description: "An end-to-end integration test checking that CodeQL can analyze in
 # This check runs on each image listed in
 # https://github.com/actions/runner-images#available-images, except for:
 # - `ubuntu-slim`, which is intended for lightweight jobs rather than builds like this one.
+# - `windows-2025-vs2026`, a deprecated label for the image already covered by `windows-2025`.
+#   See https://github.com/actions/runner-images/issues/15373.
 # - `windows-11-arm` and `windows-11-vs2026-arm`, since CodeQL doesn't support Windows on Arm64.
 # - `xcode-27` and `xcode-27-xlarge`, since traced analysis is unsupported on macOS 27 and
 #   the `unsupported-macos` check covers this image.

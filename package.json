@@ -8,7 +8,7 @@
     "build": "./scripts/check-node-modules.sh && npm run transpile && node build.mjs",
     "format-yaml": "prettier --write --parser yaml '**/*.{yml,yaml}'",
     "lint": "eslint --report-unused-disable-directives --max-warnings=0 .",
-    "lint-ci": "SARIF_ESLINT_IGNORE_SUPPRESSED=true eslint --report-unused-disable-directives --max-warnings=0 . --format @microsoft/eslint-formatter-sarif --output-file=eslint.sarif",
+    "lint-ci": "SARIF_ESLINT_IGNORE_SUPPRESSED=true eslint --report-unused-disable-directives --max-warnings=0 . --format ./node_modules/eslint-sarif-next/dist/index.js --output-file=eslint.sarif",
     "lint-fix": "eslint --report-unused-disable-directives --max-warnings=0 . --fix",
     "ava": "npm run transpile && ava --verbose",
     "test": "npm run ava -- src/",
@@ -51,7 +51,7 @@
   "devDependencies": {
     "@ava/typescript": "6.0.0",
     "@eslint/compat": "^2.1.1",
-    "@microsoft/eslint-formatter-sarif": "^3.1.0",
+    "eslint-sarif-next": "^0.1.0",
     "@octokit/types": "^18.0.0",
     "@types/archiver": "^8.0.0",
     "@types/follow-redirects": "^1.14.4",

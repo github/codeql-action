@@ -39,6 +39,7 @@ interface DownloadOverlayBaseDatabaseTestCase {
   useOverlayDatabaseCaching: boolean;
   isInTestMode: boolean;
   restoreCacheResult: string | undefined | Error;
+  prefixOnlyRestoreKeys: boolean;
   hasBaseDatabaseOidsFile: boolean;
   tryGetFolderBytesSucceeds: boolean;
   codeQLVersion: string;
@@ -50,6 +51,7 @@ const defaultDownloadTestCase: DownloadOverlayBaseDatabaseTestCase = {
   useOverlayDatabaseCaching: true,
   isInTestMode: false,
   restoreCacheResult: "cache-key",
+  prefixOnlyRestoreKeys: false,
   hasBaseDatabaseOidsFile: true,
   tryGetFolderBytesSucceeds: true,
   codeQLVersion: "2.20.5",
@@ -89,7 +91,23 @@ const testDownloadOverlayBaseDatabaseFromCache = makeMacro({
       sinon.stub(environment, "isInTestMode").returns(testCase.isInTestMode);
 
       const restoreCacheStub = sinon.stub(actionsCache, "restoreCache");
-      if (testCase.restoreCacheResult instanceof Error) {
+      if (testCase.prefixOnlyRestoreKeys) {
+        const restoreKeyPrefix = await getCacheRestoreKeyPrefix(
+          config,
+          testCase.codeQLVersion,
+        );
+        const savedKey = `${restoreKeyPrefix}abc123-12345-1`;
+        // Some cache backends match the primary key exactly and only use
+        // prefix matching for explicit restore keys (see issue #4202).
+        restoreCacheStub.callsFake((_paths, key, restoreKeys) =>
+          Promise.resolve(
+            key === savedKey ||
+              restoreKeys?.some((prefix) => savedKey.startsWith(prefix))
+              ? savedKey
+              : undefined,
+          ),
+        );
+      } else if (testCase.restoreCacheResult instanceof Error) {
         restoreCacheStub.rejects(testCase.restoreCacheResult);
       } else {
         restoreCacheStub.resolves(testCase.restoreCacheResult);
@@ -120,6 +138,16 @@ const testDownloadOverlayBaseDatabaseFromCache = makeMacro({
       if (expectDownloadSuccess) {
         t.truthy(result);
         t.deepEqual(restoreCacheStub.firstCall.args[0], getCachePaths(config));
+        if (testCase.prefixOnlyRestoreKeys) {
+          const restoreKeyPrefix = await getCacheRestoreKeyPrefix(
+            config,
+            testCase.codeQLVersion,
+          );
+          t.deepEqual(restoreCacheStub.firstCall.args.slice(1, 3), [
+            restoreKeyPrefix,
+            [restoreKeyPrefix],
+          ]);
+        }
       } else {
         t.is(result, undefined);
       }
@@ -131,6 +159,12 @@ const testDownloadOverlayBaseDatabaseFromCache = makeMacro({
 testDownloadOverlayBaseDatabaseFromCache.serial(
   "returns stats when successful",
   {},
+  true,
+);
+
+testDownloadOverlayBaseDatabaseFromCache.serial(
+  "restores on backends that prefix-match only explicit restore keys",
+  { prefixOnlyRestoreKeys: true },
   true,
 );
 
